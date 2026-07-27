@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { EmptyContentScreen } from "./components/screens/EmptyContentScreen";
+import { LoadingScreen } from "./components/screens/LoadingScreen";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
@@ -6,8 +8,6 @@ import { startHeartbeatLoop } from "./core/heartbeat/heartbeat";
 import { startContentResolverLoop } from "./core/resolver/resolveContent";
 import { preloadPlaylistMedia } from "./core/sync/mediaSync";
 import type { ResolvedContent } from "./types/domain";
-
-const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 function App() {
   const [pairingCode, setPairingCode] = useState<string | null>(null);
@@ -17,13 +17,13 @@ function App() {
     let cleanupFns: Array<() => void> = [];
 
     (async () => {
-      const creds = await ensureDevicePaired(BASE_URL, setPairingCode);
+      await ensureDevicePaired(setPairingCode);
       setPairingCode(null);
 
-      cleanupFns.push(startHeartbeatLoop(creds.deviceId));
-      cleanupFns.push(startCommandPollerLoop(creds.deviceId));
+      cleanupFns.push(startHeartbeatLoop());
+      cleanupFns.push(startCommandPollerLoop());
       cleanupFns.push(
-        startContentResolverLoop(creds.deviceId, async (resolved) => {
+        startContentResolverLoop(async (resolved) => {
           setContent(resolved);
 
           if (resolved.type === "PLAYLIST" && resolved.playlist) {
@@ -62,9 +62,12 @@ function App() {
 
   if (!content) {
     return (
-      <div style={{ color: "#fff", background: "#000", height: "100vh" }}>
-        Đang tải nội dung...
-      </div>
+      <LoadingScreen
+        title="Đang tải nội dung"
+        subtitle="Đang đồng bộ dữ liệu với hệ thống..."
+        accentColor="#4f8cff"
+        logoUrl="/favicon.png"
+      />
     );
   }
 
@@ -95,11 +98,7 @@ function App() {
     );
   }
 
-  return (
-    <div style={{ color: "#fff", background: "#000", height: "100vh" }}>
-      Không có nội dung để phát
-    </div>
-  );
+  return <EmptyContentScreen logoUrl="/favicon.png" accentColor="#4f8cff" />;
 }
 
 export default App;

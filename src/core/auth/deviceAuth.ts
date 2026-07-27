@@ -1,4 +1,4 @@
-import axios from "axios";
+import { apiClient } from "../../api/client";
 import type { DeviceCredentials } from "../../types/domain";
 
 const STORAGE_KEY = "signage_device_credentials";
@@ -8,40 +8,46 @@ export function getStoredCredentials(): DeviceCredentials | null {
   return raw ? JSON.parse(raw) : null;
 }
 
-function storeCredentials(creds: DeviceCredentials) {
+export function storeCredentials(creds: DeviceCredentials) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(creds));
 }
 
-export async function requestPairingCode(
-  baseUrl: string,
-): Promise<{ code: string; expiresAt: string }> {
+export function clearStoredCredentials() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+export async function requestPairingCode(): Promise<{
+  code: string;
+  expiresAt: string;
+}> {
   const deviceHintCode = crypto.randomUUID();
-  const { data } = await axios.post(`${baseUrl}/device-pairing-codes`, {
+  const { data } = await apiClient.post("/player/device/pairing/request", {
     deviceHintCode,
   });
-  return data;
+  return data.data || data;
 }
 
 export async function pollPairingStatus(
-  baseUrl: string,
   pairingCode: string,
 ): Promise<DeviceCredentials | null> {
-  const { data } = await axios.get(
-    `${baseUrl}/device-pairing-codes/${pairingCode}/status`,
+  const { data } = await apiClient.get(
+    `/player/device/pairing/${pairingCode}/status`,
   );
 
-  if (data.status === "USED" && data.credentials) {
+  const res = data.data || data;
+
+  if (res.status === "USED" && res.credentials?.accessToken) {
     const creds: DeviceCredentials = {
-      deviceId: data.deviceId,
-      accessToken: data.credentials.accessToken,
-      refreshToken: data.credentials.refreshToken,
-      tokenExpiresAt: data.credentials.tokenExpiresAt,
+      deviceId: res.deviceId,
+      accessToken: res.credentials.accessToken,
+      refreshToken: res.credentials.refreshToken,
+      tokenExpiresAt: res.credentials.tokenExpiresAt,
     };
     storeCredentials(creds);
     return creds;
   }
 
-  if (data.status === "EXPIRED") {
+  if (res.status === "EXPIRED") {
     throw new Error("Mã pairing đã hết hạn, cần sinh mã mới");
   }
 
@@ -49,19 +55,18 @@ export async function pollPairingStatus(
 }
 
 export async function ensureDevicePaired(
-  baseUrl: string,
   onShowCode: (code: string) => void,
 ): Promise<DeviceCredentials> {
   const existing = getStoredCredentials();
   if (existing) return existing;
 
-  const { code } = await requestPairingCode(baseUrl);
+  const { code } = await requestPairingCode();
   onShowCode(code);
 
   return new Promise((resolve, reject) => {
     const interval = setInterval(async () => {
       try {
-        const creds = await pollPairingStatus(baseUrl, code);
+        const creds = await pollPairingStatus(code);
         if (creds) {
           clearInterval(interval);
           resolve(creds);
@@ -74,17 +79,21 @@ export async function ensureDevicePaired(
   });
 }
 
-export async function refreshDeviceToken(
-  baseUrl: string,
-): Promise<DeviceCredentials> {
+export async function refreshDeviceToken(): Promise<DeviceCredentials> {
   const current = getStoredCredentials();
-  if (!current) throw new Error("Chưa có credentials để refresh");
+  if (!current?.refreshToken) throw new Error("Chưa có credentials để refresh");
 
-  const { data } = await axios.post(`${baseUrl}/device-auth/refresh`, {
+  const { data } = await apiClient.post("/player/device/token/refresh", {
     refreshToken: current.refreshToken,
   });
 
-  const updated: DeviceCredentials = { ...current, ...data };
+  const res = data.data || data;
+  const updated: DeviceCredentials = {
+    ...current,
+    accessToken: res.accessToken,
+    refreshToken: res.refreshToken,
+    tokenExpiresAt: res.tokenExpiresAt,
+  };
   storeCredentials(updated);
   return updated;
 }

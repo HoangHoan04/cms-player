@@ -36,6 +36,24 @@ async function saveCachedMedia(entry: CachedMedia): Promise<void> {
   await db.put(STORE_NAME, entry);
 }
 
+async function reportSyncStatus(
+  mediaId: string,
+  status: "DOWNLOADING" | "SYNCED" | "FAILED",
+  failedReason?: string,
+): Promise<void> {
+  try {
+    await apiClient.post("/player/device/content-sync/report", {
+      mediaId,
+      status,
+      failedReason,
+    });
+  } catch {
+    console.warn(
+      "[sync] Không báo cáo được sync status lên server (có thể đang offline)",
+    );
+  }
+}
+
 export async function ensureMediaSynced(media: Media): Promise<string> {
   const cached = await getCachedMedia(media.id);
 
@@ -57,30 +75,12 @@ export async function ensureMediaSynced(media: Media): Promise<string> {
       cachedAt: Date.now(),
     });
 
-    await reportSyncStatus(media.id, "SUCCESS");
+    await reportSyncStatus(media.id, "SYNCED");
     return URL.createObjectURL(blob);
   } catch (err) {
     await reportSyncStatus(media.id, "FAILED", (err as Error).message);
     if (cached) return URL.createObjectURL(cached.blob);
     throw err;
-  }
-}
-
-async function reportSyncStatus(
-  mediaId: string,
-  status: "DOWNLOADING" | "SUCCESS" | "FAILED",
-  failedReason?: string,
-): Promise<void> {
-  try {
-    await apiClient.post("/device-content-sync/report", {
-      mediaId,
-      status,
-      failedReason,
-    });
-  } catch {
-    console.warn(
-      "[sync] Không báo cáo được sync status lên server (có thể đang offline)",
-    );
   }
 }
 
