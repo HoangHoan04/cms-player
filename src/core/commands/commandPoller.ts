@@ -1,4 +1,5 @@
 import { apiClient } from "../../api/client";
+import { getStoredCredentials } from "../auth/deviceAuth";
 import type { DeviceCommand } from "../../types/domain";
 
 type CommandHandler = (command: DeviceCommand) => Promise<void>;
@@ -25,30 +26,37 @@ const handlers: Record<DeviceCommand["commandType"], CommandHandler> = {
 
 async function ackCommand(
   commandId: string,
-  status: "SUCCESS" | "FAILED",
+  status: "ACKED" | "FAILED",
   failedReason?: string,
 ) {
-  await apiClient.post(`/device-commands/${commandId}/ack`, {
+  await apiClient.post(`/player/device/commands/${commandId}/ack`, {
     status,
     failedReason,
   });
 }
 
-export function startCommandPollerLoop(
-  deviceId: string,
-  intervalMs = 15_000,
-): () => void {
+export function startCommandPollerLoop(intervalMs = 15_000): () => void {
+  const creds = getStoredCredentials();
+  const deviceId = creds?.deviceId;
+  if (!deviceId) {
+    console.error("[commands] Chưa có deviceId");
+    return () => {};
+  }
+
   const poll = async () => {
     try {
-      const { data } = await apiClient.get<DeviceCommand[]>(
-        `/devices/${deviceId}/commands`,
-        { params: { status: "PENDING" } },
+      const { data: response } = await apiClient.get<any>(
+        `/player/device/${deviceId}/commands`,
       );
+      const data: DeviceCommand[] = response.data || response;
 
       for (const cmd of data) {
         try {
-          await handlers[cmd.commandType](cmd);
-          await ackCommand(cmd.id, "SUCCESS");
+          const handler = handlers[cmd.commandType];
+          if (handler) {
+            await handler(cmd);
+          }
+          await ackCommand(cmd.id, "ACKED");
         } catch (err) {
           await ackCommand(cmd.id, "FAILED", (err as Error).message);
         }

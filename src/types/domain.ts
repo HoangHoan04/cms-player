@@ -22,7 +22,7 @@ export interface Layout {
 export interface Media {
   id: string;
   fileUrl: string;
-  fileType: "IMAGE" | "VIDEO";
+  fileType: "IMAGE" | "VIDEO" | "AUDIO" | "STREAM" | "HTML5";
   checksum: string;
 }
 
@@ -98,7 +98,7 @@ export interface DeviceCommand {
     | "UPDATE_APP"
     | "SYNC_CONTENT";
   payloadJson?: Record<string, unknown>;
-  status: "PENDING" | "SENT" | "SUCCESS" | "FAILED";
+  status: "PENDING" | "SENT" | "ACKED" | "FAILED";
 }
 
 export interface ResolvedContent {
