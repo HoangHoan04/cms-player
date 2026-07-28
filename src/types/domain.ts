@@ -15,6 +15,7 @@ export interface Zone {
 
 export interface Layout {
   id: string;
+  name?: string;
   orientation: "LANDSCAPE" | "PORTRAIT";
   width?: number;
   height?: number;
@@ -53,6 +54,7 @@ export interface Playlist {
 
 export interface ResolvedPlaylist {
   id: string;
+  name?: string;
   layoutId: string;
   approvalStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
   items: ResolvedPlaylistItem[];
@@ -91,16 +93,26 @@ export interface ResolvedEmergency extends EmergencyBroadcast {
   media?: Media;
 }
 
+export type DeviceCommandType =
+  | "REBOOT"
+  | "SCREENSHOT"
+  | "TAKE_SCREENSHOT"
+  | "CLEAR_CACHE"
+  | "UPDATE_APP"
+  | "VOLUME_SET"
+  | "POWER_ON"
+  | "POWER_OFF"
+  | "SYNC_NOW"
+  | "SYNC_CONTENT";
+
 export interface DeviceCommand {
   id: string;
-  commandType:
-    | "REBOOT"
-    | "TAKE_SCREENSHOT"
-    | "CLEAR_CACHE"
-    | "UPDATE_APP"
-    | "SYNC_CONTENT";
-  payloadJson?: Record<string, unknown>;
+  commandType: DeviceCommandType | string;
+  /** Server có thể trả jsonb đã parse hoặc chuỗi JSON thô tuỳ cách gửi lệnh. */
+  payloadJson?: Record<string, unknown> | string;
   status: "PENDING" | "SENT" | "ACKED" | "FAILED";
+  /** Thời điểm admin bấm lệnh, dùng để bỏ qua lệnh đã quá cũ. */
+  createdAt?: string;
 }
 
 export interface ResolvedContent {

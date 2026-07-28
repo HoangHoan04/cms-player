@@ -1,0 +1,9 @@
+{
+  "apiBaseUrl": "http://localhost:4300/api",
+  "deviceLabel": "",
+  "settingsPin": "246813",
+  "heartbeatIntervalSec": 60,
+  "contentPollIntervalSec": 30,
+  "commandPollIntervalSec": 15,
+  "updateCheckIntervalHours": 6
+}

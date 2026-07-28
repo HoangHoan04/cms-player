@@ -4,12 +4,17 @@ import { ZonePlayer } from "./ZonePlayer";
 interface ZoneRendererProps {
   layout: Layout;
   items: ResolvedPlaylistItem[];
+  playlistId?: string;
 }
 
 const DEFAULT_LAYOUT_WIDTH = 1920;
 const DEFAULT_LAYOUT_HEIGHT = 1080;
 
-export function ZoneRenderer({ layout, items }: ZoneRendererProps) {
+export function ZoneRenderer({
+  layout,
+  items,
+  playlistId,
+}: ZoneRendererProps) {
   const layoutWidth = layout.width ?? DEFAULT_LAYOUT_WIDTH;
   const layoutHeight = layout.height ?? DEFAULT_LAYOUT_HEIGHT;
 
@@ -68,7 +73,7 @@ export function ZoneRenderer({ layout, items }: ZoneRendererProps) {
                 overflow: "hidden",
               }}
             >
-              <ZonePlayer items={zoneItems} />
+              <ZonePlayer items={zoneItems} playlistId={playlistId} />
             </div>
           );
         })}

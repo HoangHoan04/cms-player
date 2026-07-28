@@ -22,7 +22,7 @@ export async function requestPairingCode(): Promise<{
   expiresAt: string;
 }> {
   const deviceHintCode = crypto.randomUUID();
-  const osType = getOsType();
+  const osType = await getOsType();
   const { data } = await apiClient.post("/player/device/pairing/request", {
     deviceHintCode,
     ...(osType ? { osType } : {}),

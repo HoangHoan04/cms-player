@@ -1,89 +1,72 @@
-import { openDB, type IDBPDatabase } from "idb";
-import { apiClient } from "../../api/client";
+import { getPlatform } from "../../platform";
+import { postReliable } from "../offline/outbox";
+import type { MediaRef } from "../../platform";
 import type { Media } from "../../types/domain";
 
-const DB_NAME = "signage-media-cache";
-const STORE_NAME = "media-files";
+type SyncStatus = "DOWNLOADING" | "SYNCED" | "FAILED";
 
-interface CachedMedia {
-  mediaId: string;
-  checksum: string;
-  blob: Blob;
-  cachedAt: number;
-}
-
-let dbInstance: IDBPDatabase | null = null;
-
-async function getDb(): Promise<IDBPDatabase> {
-  if (dbInstance) return dbInstance;
-  dbInstance = await openDB(DB_NAME, 1, {
-    upgrade(db) {
-      db.createObjectStore(STORE_NAME, { keyPath: "mediaId" });
-    },
-  });
-  return dbInstance;
-}
-
-async function getCachedMedia(
+function reportSyncStatus(
   mediaId: string,
-): Promise<CachedMedia | undefined> {
-  const db = await getDb();
-  return db.get(STORE_NAME, mediaId);
+  status: SyncStatus,
+  extra: { failedReason?: string; localChecksum?: string } = {},
+): Promise<boolean> {
+  return postReliable(
+    "/player/device/content-sync/report",
+    { mediaId, status, ...extra },
+    { dedupeKey: `content-sync:${mediaId}` },
+  );
 }
 
-async function saveCachedMedia(entry: CachedMedia): Promise<void> {
-  const db = await getDb();
-  await db.put(STORE_NAME, entry);
+function toMediaRef(media: Media): MediaRef {
+  return { id: media.id, url: media.fileUrl, checksum: media.checksum };
 }
 
-async function reportSyncStatus(
-  mediaId: string,
-  status: "DOWNLOADING" | "SYNCED" | "FAILED",
-  failedReason?: string,
-): Promise<void> {
-  try {
-    await apiClient.post("/player/device/content-sync/report", {
-      mediaId,
-      status,
-      failedReason,
-    });
-  } catch {
-    console.warn(
-      "[sync] Không báo cáo được sync status lên server (có thể đang offline)",
-    );
-  }
-}
+/**
+ * Nhiều zone có thể cùng yêu cầu một media một lúc, và vòng preload chạy song
+ * song với ZonePlayer. Gộp chung để không tải trùng cùng một file.
+ */
+const inFlight = new Map<string, Promise<string>>();
 
-export async function ensureMediaSynced(media: Media): Promise<string> {
-  const cached = await getCachedMedia(media.id);
+async function syncMedia(media: Media): Promise<string> {
+  const platform = getPlatform();
+  const ref = toMediaRef(media);
 
-  if (cached && cached.checksum === media.checksum) {
-    return URL.createObjectURL(cached.blob);
-  }
+  const cached = await platform.lookupMedia(ref);
+  if (cached?.checksumMatches) return cached.url;
 
   await reportSyncStatus(media.id, "DOWNLOADING");
-  try {
-    const response = await fetch(media.fileUrl);
-    if (!response.ok)
-      throw new Error(`Tải media thất bại: HTTP ${response.status}`);
-    const blob = await response.blob();
 
-    await saveCachedMedia({
-      mediaId: media.id,
-      checksum: media.checksum,
-      blob,
-      cachedAt: Date.now(),
+  try {
+    const url = await platform.downloadMedia(ref);
+    await reportSyncStatus(media.id, "SYNCED", {
+      localChecksum: media.checksum,
+    });
+    return url;
+  } catch (err) {
+    await reportSyncStatus(media.id, "FAILED", {
+      failedReason: (err as Error).message,
     });
 
-    await reportSyncStatus(media.id, "SYNCED");
-    return URL.createObjectURL(blob);
-  } catch (err) {
-    await reportSyncStatus(media.id, "FAILED", (err as Error).message);
-    if (cached) return URL.createObjectURL(cached.blob);
+    // Phát bản cache cũ vẫn hơn để màn hình trống
+    if (cached) return cached.url;
     throw err;
   }
 }
 
+export function ensureMediaSynced(media: Media): Promise<string> {
+  const existing = inFlight.get(media.id);
+  if (existing) return existing;
+
+  const task = syncMedia(media).finally(() => inFlight.delete(media.id));
+  inFlight.set(media.id, task);
+  return task;
+}
+
 export async function preloadPlaylistMedia(mediaList: Media[]): Promise<void> {
-  await Promise.allSettled(mediaList.map((m) => ensureMediaSynced(m)));
+  await Promise.allSettled(mediaList.map((media) => ensureMediaSynced(media)));
+}
+
+export async function clearMediaCache(): Promise<void> {
+  inFlight.clear();
+  await getPlatform().clearMediaCache();
 }

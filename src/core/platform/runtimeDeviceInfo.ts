@@ -1,4 +1,5 @@
-import { readNativeDeviceInfoAsync } from "./nativeBridge";
+import { getPlatform } from "../../platform";
+import { detectOsTypeFromUserAgent } from "./osType";
 
 const DEVICE_ID_KEY = "signage_device_id";
 
@@ -203,12 +204,6 @@ function buildScreenName(
   return window.location.hostname || "CMS Player";
 }
 
-function estimateRamUsagePercent(): number | undefined {
-  const mem = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
-  if (!mem?.usedJSHeapSize || !mem?.jsHeapSizeLimit) return undefined;
-  return Math.round((mem.usedJSHeapSize / mem.jsHeapSizeLimit) * 100);
-}
-
 export interface DeviceProfilePayload {
   screenName?: string;
   macAddress?: string;
@@ -230,8 +225,10 @@ export interface DeviceProfilePayload {
   customId?: string;
   currentLayoutId?: string;
   currentLayoutName?: string;
+  osType?: string;
   cpuUsage?: number;
   ramUsage?: number;
+  temperature?: number;
 }
 
 export async function collectDeviceProfile(
@@ -247,10 +244,11 @@ export async function collectDeviceProfile(
     /Mobi|Android/i.test(ua) &&
     Math.min(window.screen.width, window.screen.height) < 768;
 
-  const [nativeInfo, clientHints, storage] = await Promise.all([
-    readNativeDeviceInfoAsync(),
+  const platform = getPlatform();
+  const [nativeInfo, metrics, clientHints] = await Promise.all([
+    platform.getDeviceInfo(),
+    platform.getMetrics(),
     readClientHints(),
-    collectStorageEstimate(),
   ]);
 
   const parsedUa = parseUserAgent(ua);
@@ -272,8 +270,6 @@ export async function collectDeviceProfile(
     nativeInfo?.screenName ||
     buildScreenName(model, brand, screenWidth, screenHeight);
 
-  const ramUsage = estimateRamUsagePercent();
-
   return {
     screenName,
     macAddress,
@@ -293,35 +289,14 @@ export async function collectDeviceProfile(
     customId: deviceId,
     currentLayoutId: layoutInfo?.id,
     currentLayoutName: layoutInfo?.name,
-    cpuUsage: navigator.hardwareConcurrency,
-    ramUsage,
-    ...storage,
+    osType: nativeInfo?.osType || detectOsTypeFromUserAgent(),
+    // Chỉ gửi số liệu nào nền tảng đo được thật, tránh bịa số cho dashboard
+    cpuUsage: metrics.cpuUsage,
+    ramUsage: metrics.ramUsage,
+    temperature: metrics.temperature,
+    storageTotalMb: metrics.storageTotalMb,
+    storageFreeMb: metrics.storageFreeMb,
   };
-}
-
-export async function collectStorageEstimate(): Promise<{
-  storageTotalMb?: number;
-  storageFreeMb?: number;
-}> {
-  if (!("storage" in navigator) || !(navigator as Navigator & { storage?: { estimate: () => Promise<{ quota?: number; usage?: number }> } }).storage?.estimate) {
-    return {};
-  }
-  try {
-    const estimate = await navigator.storage.estimate();
-    const total = estimate.quota
-      ? Math.round(estimate.quota / (1024 * 1024))
-      : undefined;
-    const used = estimate.usage
-      ? Math.round(estimate.usage / (1024 * 1024))
-      : undefined;
-    return {
-      storageTotalMb: total,
-      storageFreeMb:
-        total != null && used != null ? Math.max(0, total - used) : undefined,
-    };
-  } catch {
-    return {};
-  }
 }
 
 export { getOsType } from "./osType";

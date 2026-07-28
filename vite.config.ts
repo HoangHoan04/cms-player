@@ -5,6 +5,9 @@ import { defineConfig } from "vite";
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Đường dẫn tương đối để bundle chạy được cả khi phục vụ qua custom protocol
+  // của Electron và qua WebViewAssetLoader của Android, không chỉ ở web root.
+  base: "./",
   server: {
     port: 3010,
     strictPort: true,
@@ -14,8 +17,5 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
-  },
-  optimizeDeps: {
-    include: ["simple-peer", "buffer", "process"],
   },
 });
