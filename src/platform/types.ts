@@ -84,5 +84,10 @@ export interface NativePlatform {
    * Báo địa chỉ server hiện tại xuống lớp native. Luồng tải bản cập nhật chạy
    * ngoài tầng web nên phải biết server nào đang dùng.
    */
-  setApiBaseUrl?(url: string): void;
+  setApiBaseUrl?(url: string): void | Promise<void>;
+  /** Electron ghi runtime-config.json ra userData. */
+  saveRuntimeConfig?(payload: {
+    apiBaseUrl: string;
+    deviceLabel?: string;
+  }): Promise<void>;
 }

@@ -22,6 +22,7 @@ export interface ContentResolverLoop {
 export function startContentResolverLoop(
   onContentChanged: (content: ResolvedContent) => void | Promise<void>,
   intervalMs?: number,
+  onError?: (err: Error) => void,
 ): ContentResolverLoop {
   const period = intervalMs ?? getRuntimeConfig().contentPollIntervalSec * 1000;
 
@@ -46,6 +47,7 @@ export function startContentResolverLoop(
       }
     } catch (err) {
       console.error("[resolver] Lỗi resolve nội dung:", err);
+      onError?.(err instanceof Error ? err : new Error(String(err)));
     } finally {
       running = false;
     }

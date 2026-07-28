@@ -23,6 +23,10 @@ export interface CmsNativeBridge {
   applyUpdate(payload: UpdatePayload): Promise<void>;
   restartApp(): Promise<void>;
   setApiBaseUrl(url: string): Promise<void>;
+  saveRuntimeConfig(payload: {
+    apiBaseUrl: string;
+    deviceLabel?: string;
+  }): Promise<void>;
 }
 
 declare global {
@@ -55,5 +59,6 @@ export function createElectronPlatform(
     applyUpdate: (payload) => bridge.applyUpdate(payload),
     restartApp: () => bridge.restartApp(),
     setApiBaseUrl: (url) => void bridge.setApiBaseUrl(url),
+    saveRuntimeConfig: (payload) => bridge.saveRuntimeConfig?.(payload),
   };
 }
