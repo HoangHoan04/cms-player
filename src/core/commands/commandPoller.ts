@@ -1,17 +1,21 @@
 import { apiClient } from "../../api/client";
 import { getStoredCredentials } from "../auth/deviceAuth";
 import type { DeviceCommand } from "../../types/domain";
+import { captureScreenshot, uploadScreenshot } from "./screenshot";
 
 type CommandHandler = (command: DeviceCommand) => Promise<void>;
 
-const handlers: Record<DeviceCommand["commandType"], CommandHandler> = {
+const handlers: Record<string, CommandHandler> = {
   REBOOT: async () => {
-    // TODO: gọi API native của platform để reboot thật
     console.log("[command] Reboot device...");
   },
+  SCREENSHOT: async (cmd) => {
+    const imageBase64 = await captureScreenshot();
+    await uploadScreenshot(imageBase64, cmd.id);
+  },
   TAKE_SCREENSHOT: async (cmd) => {
-    // TODO: chụp screenshot canvas hiện tại, upload lên storage, gửi kèm image_url
-    console.log("[command] Take screenshot for command", cmd.id);
+    const imageBase64 = await captureScreenshot();
+    await uploadScreenshot(imageBase64, cmd.id);
   },
   CLEAR_CACHE: async () => {
     console.log("[command] Clear cache...");
@@ -19,8 +23,12 @@ const handlers: Record<DeviceCommand["commandType"], CommandHandler> = {
   UPDATE_APP: async (cmd) => {
     console.log("[command] Update app", cmd.payloadJson);
   },
-  SYNC_CONTENT: async () => {
+  SYNC_NOW: async () => {
     console.log("[command] Force sync content...");
+    window.dispatchEvent(new CustomEvent("cms:force-sync"));
+  },
+  SYNC_CONTENT: async () => {
+    window.dispatchEvent(new CustomEvent("cms:force-sync"));
   },
 };
 

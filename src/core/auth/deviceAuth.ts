@@ -1,4 +1,5 @@
 import { apiClient } from "../../api/client";
+import { getOsType } from "../platform/osType";
 import type { DeviceCredentials } from "../../types/domain";
 
 const STORAGE_KEY = "signage_device_credentials";
@@ -21,8 +22,10 @@ export async function requestPairingCode(): Promise<{
   expiresAt: string;
 }> {
   const deviceHintCode = crypto.randomUUID();
+  const osType = getOsType();
   const { data } = await apiClient.post("/player/device/pairing/request", {
     deviceHintCode,
+    ...(osType ? { osType } : {}),
   });
   return data.data || data;
 }

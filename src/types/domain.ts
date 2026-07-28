@@ -16,6 +16,8 @@ export interface Zone {
 export interface Layout {
   id: string;
   orientation: "LANDSCAPE" | "PORTRAIT";
+  width?: number;
+  height?: number;
   zonesJson: Zone[];
 }
 
