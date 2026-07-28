@@ -6,6 +6,41 @@ import type { DeviceCredentials } from "../../types/domain";
 
 const STORAGE_KEY = "signage_device_credentials";
 
+/** ID cài đặt trên máy hiện tại (Electron) — credentials phải khớp mới được dùng. */
+let boundInstallId: string | null = null;
+
+/** Gọi trước mọi request API: gắn/ghi credentials theo từng máy cài. */
+export function bindInstallIdentity(installId: string | undefined): void {
+  if (!installId) return;
+  boundInstallId = installId;
+
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isValidStoredCredentials(parsed)) {
+      clearStoredCredentials();
+      return;
+    }
+    if (!parsed.installId) {
+      storeCredentials({ ...parsed, installId });
+      return;
+    }
+    if (parsed.installId !== installId) {
+      console.warn(
+        "[auth] Phát hiện credentials của máy khác — xóa và yêu cầu ghép nối lại",
+      );
+      clearStoredCredentials();
+    }
+  } catch {
+    clearStoredCredentials();
+  }
+}
+
+export function getBoundInstallId(): string | null {
+  return boundInstallId;
+}
+
 /** JWT hợp lệ có dạng header.payload.signature — tránh gửi rác lên server. */
 export function isLikelyJwt(token: unknown): token is string {
   return (
@@ -36,6 +71,14 @@ export function getStoredCredentials(): DeviceCredentials | null {
       clearStoredCredentials();
       return null;
     }
+    if (
+      boundInstallId &&
+      parsed.installId &&
+      parsed.installId !== boundInstallId
+    ) {
+      clearStoredCredentials();
+      return null;
+    }
     return parsed;
   } catch {
     clearStoredCredentials();
@@ -44,7 +87,8 @@ export function getStoredCredentials(): DeviceCredentials | null {
 }
 
 export function storeCredentials(creds: DeviceCredentials) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(creds));
+  const payload = boundInstallId ? { ...creds, installId: boundInstallId } : creds;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
 }
 
 export function clearStoredCredentials() {

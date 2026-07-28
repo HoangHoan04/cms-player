@@ -3,6 +3,8 @@ export interface DeviceCredentials {
   accessToken: string;
   refreshToken: string;
   tokenExpiresAt: string;
+  /** Gắn với một lần cài trên một máy — tránh dùng chung credentials giữa các máy. */
+  installId?: string;
 }
 
 export interface Zone {
