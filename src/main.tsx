@@ -4,11 +4,10 @@ import App from "./App.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { bindInstallIdentity } from "./core/auth/deviceAuth.ts";
 import { loadRuntimeConfig } from "./core/config/runtimeConfig.ts";
-import { getPlatform } from "./platform";
+import "./core/util/ensureCryptoRandomUUID.ts";
 import "./index.css";
+import { getPlatform } from "./platform";
 
-// Cấu hình phải sẵn sàng trước khi có request đầu tiên, nếu không lần gọi API
-// đầu tiên sẽ bắn vào server mặc định lúc build thay vì server đang cấu hình.
 loadRuntimeConfig()
   .then((config) => {
     bindInstallIdentity(getPlatform().getInstallId?.());

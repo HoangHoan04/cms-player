@@ -17,7 +17,9 @@
                connect-src 'self' data: blob: ws: wss: https: http:;"
     />
     <title>CMS Player</title>
-    <script type="module" src="./assets/index-c1zf345G.js"></script>
+    <!-- Classic script: polyfill crypto.randomUUID trước khi bundle ESM chạy (WebView box cũ) -->
+    <script src="./crypto-polyfill.js"></script>
+    <script type="module" src="./assets/index-CbxqJxaH.js"></script>
     <link rel="stylesheet" href="./assets/index-BKWhynYQ.css">
   </head>
   <body>
