@@ -1,7 +1,3 @@
-/**
- * Ảnh chụp dựng lại từ DOM. Không lấy được nội dung iframe (media HTML5) và có
- * thể bị chặn với media cross-origin — vỏ native dùng API chụp màn hình thật.
- */
 export async function captureScreenshotFromDom(): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = window.innerWidth;
@@ -26,7 +22,7 @@ export async function captureScreenshotFromDom(): Promise<string> {
         ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
       }
     } catch {
-      // Media cross-origin làm canvas bị "tainted", bỏ qua node đó
+      //! Media cross-origin làm canvas bị "tainted", bỏ qua node đó
     }
   });
 
