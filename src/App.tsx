@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { EmptyContentScreen } from "./components/screens/EmptyContentScreen";
 import { LoadingScreen } from "./components/screens/LoadingScreen";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
+import { EmergencyScreen } from "./components/screens/EmergencyScreen";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
@@ -303,24 +304,7 @@ function renderContent(
   }
 
   if (content.type === "EMERGENCY" && content.emergency) {
-    return (
-      <div
-        className="emergency-screen"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100vh",
-          background: "#b00020",
-          color: "#fff",
-          fontSize: 40,
-          textAlign: "center",
-          padding: 24,
-        }}
-      >
-        {content.emergency.message ?? "THÔNG BÁO KHẨN CẤP"}
-      </div>
-    );
+    return <EmergencyScreen emergency={content.emergency} />;
   }
 
   if (content.type === "PLAYLIST" && content.playlist && content.layout) {
