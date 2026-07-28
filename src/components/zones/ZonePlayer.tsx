@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { reportProofOfPlay } from "../../core/proof/proofOfPlay";
 import { ensureMediaSynced } from "../../core/sync/mediaSync";
 import type { ResolvedPlaylistItem } from "../../types/domain";
@@ -84,18 +84,38 @@ export function ZonePlayer({ items }: ZonePlayerProps) {
 
   const type = currentItem.media.fileType;
 
+  const mediaContainerStyle: CSSProperties = {
+    width: "100%",
+    height: "100%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    background: "#000",
+  };
+
+  const mediaFitStyle: CSSProperties = {
+    maxWidth: "100%",
+    maxHeight: "100%",
+    width: "100%",
+    height: "100%",
+    objectFit: "contain",
+  };
+
   if (type === "VIDEO" || type === "STREAM") {
     return (
-      <video
-        key={currentItem.id}
-        src={blobUrl}
-        autoPlay
-        muted
-        playsInline
-        onEnded={() => goToNextItem(false)}
-        onError={() => goToNextItem(true)}
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-      />
+      <div style={mediaContainerStyle}>
+        <video
+          key={currentItem.id}
+          src={blobUrl}
+          autoPlay
+          muted
+          playsInline
+          onEnded={() => goToNextItem(false)}
+          onError={() => goToNextItem(true)}
+          style={mediaFitStyle}
+        />
+      </div>
     );
   }
 
@@ -135,11 +155,13 @@ export function ZonePlayer({ items }: ZonePlayerProps) {
   }
 
   return (
-    <img
-      key={currentItem.id}
-      src={blobUrl}
-      alt={currentItem.media.id}
-      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-    />
+    <div style={mediaContainerStyle}>
+      <img
+        key={currentItem.id}
+        src={blobUrl}
+        alt={currentItem.media.id}
+        style={mediaFitStyle}
+      />
+    </div>
   );
 }

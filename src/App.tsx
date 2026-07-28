@@ -3,6 +3,7 @@ import { EmptyContentScreen } from "./components/screens/EmptyContentScreen";
 import { LoadingScreen } from "./components/screens/LoadingScreen";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
+import { setCurrentLayoutInfo } from "./core/content/currentLayout";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
 import { startHeartbeatLoop } from "./core/heartbeat/heartbeat";
 import { startContentResolverLoop } from "./core/resolver/resolveContent";
@@ -25,6 +26,15 @@ function App() {
       cleanupFns.push(
         startContentResolverLoop(async (resolved) => {
           setContent(resolved);
+
+          if (resolved.type === "PLAYLIST" && resolved.layout) {
+            setCurrentLayoutInfo({
+              id: resolved.layout.id,
+              name: (resolved.layout as any).name,
+            });
+          } else {
+            setCurrentLayoutInfo(null);
+          }
 
           if (resolved.type === "PLAYLIST" && resolved.playlist) {
             const mediaList = resolved.playlist.items.map((item) => item.media);

@@ -1,24 +1,8 @@
 import { apiClient } from "../../api/client";
 import { getStoredCredentials } from "../auth/deviceAuth";
-
-interface HeartbeatPayload {
-  cpuUsage?: number;
-  ramUsage?: number;
-  storageFreeMb?: number;
-  temperature?: number;
-  appVersion: string;
-  networkType?: "WIFI" | "ETHERNET" | "4G";
-  ipAddress?: string;
-  screenResolution?: string;
-}
-
-async function collectDeviceMetrics(): Promise<HeartbeatPayload> {
-  // TODO: thay bằng API thật của từng platform (Tizen system info API, Android...)
-  return {
-    appVersion: import.meta.env.VITE_APP_VERSION ?? "1.0.0",
-    networkType: navigator.onLine ? "WIFI" : undefined,
-  };
-}
+import { getCurrentLayoutInfo } from "../content/currentLayout";
+import { collectDeviceProfile } from "../platform/deviceProfile";
+import { getOsType } from "../platform/osType";
 
 export function startHeartbeatLoop(intervalMs = 60_000): () => void {
   const creds = getStoredCredentials();
@@ -30,8 +14,16 @@ export function startHeartbeatLoop(intervalMs = 60_000): () => void {
 
   const send = async () => {
     try {
-      const payload = await collectDeviceMetrics();
-      await apiClient.post(`/player/device/${deviceId}/heartbeat`, payload);
+      const layoutInfo = getCurrentLayoutInfo();
+      const profile = await collectDeviceProfile(layoutInfo);
+      const osType = getOsType();
+
+      await apiClient.post(`/player/device/${deviceId}/heartbeat`, {
+        appVersion: import.meta.env.VITE_APP_VERSION ?? "1.0.0",
+        networkType: navigator.onLine ? "WIFI" : undefined,
+        ...(osType ? { osType } : {}),
+        ...profile,
+      });
     } catch (err) {
       console.error("[heartbeat] Gửi heartbeat thất bại:", err);
     }
