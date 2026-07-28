@@ -2,6 +2,7 @@ import axios from "axios";
 import { apiClient } from "../../api/client";
 import { getApiBaseUrl } from "../config/runtimeConfig";
 import { getOsType } from "../platform/osType";
+import { randomUUID } from "../util/randomId";
 import type { DeviceCredentials } from "../../types/domain";
 
 const STORAGE_KEY = "signage_device_credentials";
@@ -126,7 +127,7 @@ export async function requestPairingCode(): Promise<{
   code: string;
   expiresAt: string;
 }> {
-  const deviceHintCode = crypto.randomUUID();
+  const deviceHintCode = randomUUID();
   const osType = await getOsType();
   const { data } = await apiClient.post("/player/device/pairing/request", {
     deviceHintCode,
