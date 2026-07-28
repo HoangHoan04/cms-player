@@ -1,7 +1,7 @@
-import { getPlatform } from "../../platform";
-import { postReliable } from "../offline/outbox";
 import type { MediaRef } from "../../platform";
+import { getPlatform } from "../../platform";
 import type { Media } from "../../types/domain";
+import { postReliable } from "../offline/outbox";
 
 type SyncStatus = "DOWNLOADING" | "SYNCED" | "FAILED";
 
@@ -21,10 +21,6 @@ function toMediaRef(media: Media): MediaRef {
   return { id: media.id, url: media.fileUrl, checksum: media.checksum };
 }
 
-/**
- * Nhiều zone có thể cùng yêu cầu một media một lúc, và vòng preload chạy song
- * song với ZonePlayer. Gộp chung để không tải trùng cùng một file.
- */
 const inFlight = new Map<string, Promise<string>>();
 
 async function syncMedia(media: Media): Promise<string> {
@@ -47,7 +43,6 @@ async function syncMedia(media: Media): Promise<string> {
       failedReason: (err as Error).message,
     });
 
-    // Phát bản cache cũ vẫn hơn để màn hình trống
     if (cached) return cached.url;
     throw err;
   }

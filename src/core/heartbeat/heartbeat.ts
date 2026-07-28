@@ -5,10 +5,6 @@ import { getCurrentLayoutInfo } from "../content/currentLayout";
 import { postReliable } from "../offline/outbox";
 import { collectDeviceProfile } from "../platform/runtimeDeviceInfo";
 
-/**
- * Heartbeat cũ gửi bù sau nhiều giờ chỉ làm nhiễu lịch sử giám sát, nên hàng đợi
- * chỉ giữ bản mới nhất và bỏ luôn nếu đã quá hạn này.
- */
 const HEARTBEAT_MAX_AGE_MS = 5 * 60_000;
 
 export function startHeartbeatLoop(intervalMs?: number): () => void {

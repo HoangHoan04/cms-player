@@ -1,5 +1,5 @@
-import { openDB, type IDBPDatabase } from "idb";
 import axios from "axios";
+import { openDB, type IDBPDatabase } from "idb";
 import { apiClient } from "../../api/client";
 
 const DB_NAME = "signage-outbox";
@@ -16,15 +16,12 @@ interface OutboxEntry {
   createdAt: number;
   attempts: number;
   dedupeKey?: string;
-  /** Quá hạn này thì bỏ luôn, không gửi nữa. */
   maxAgeMs?: number;
 }
 
 export interface PostOptions {
-  /** Chỉ giữ bản ghi mới nhất của cùng một khoá trong hàng đợi. */
   dedupeKey?: string;
   maxAgeMs?: number;
-  /** Đặt false cho dữ liệu không đáng lưu lại khi offline. */
   queueWhenOffline?: boolean;
 }
 
@@ -45,10 +42,6 @@ function getDb(): Promise<IDBPDatabase> {
   return dbPromise;
 }
 
-/**
- * Lỗi mạng, timeout, 5xx và 429 là tạm thời nên đáng gửi lại. Còn 4xx khác là
- * do payload sai, gửi lại bao nhiêu lần cũng hỏng nên bỏ luôn.
- */
 function isRetryable(error: unknown): boolean {
   if (!axios.isAxiosError(error)) return false;
 
@@ -84,10 +77,6 @@ async function enqueue(entry: Omit<OutboxEntry, "attempts">): Promise<void> {
   await tx.done;
 }
 
-/**
- * Gửi ngay nếu được, rớt mạng thì xếp hàng gửi lại sau.
- * Trả về true khi server đã nhận.
- */
 export async function postReliable(
   url: string,
   body: unknown,
@@ -140,7 +129,6 @@ export async function flushOutbox(): Promise<void> {
         }
 
         await db.put(STORE_NAME, { ...entry, attempts: entry.attempts + 1 });
-        // Mạng vẫn chưa ổn, dừng lại để lần sau gửi tiếp theo đúng thứ tự
         break;
       }
     }

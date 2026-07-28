@@ -1,9 +1,3 @@
-import {
-  clearCachedMedia,
-  downloadAndCacheMedia,
-  lookupCachedMedia,
-} from "./mediaCache";
-import { UnsupportedOnPlatformError } from "../types";
 import type {
   CachedMedia,
   MediaRef,
@@ -11,7 +5,13 @@ import type {
   NativeMetrics,
   NativePlatform,
 } from "../types";
+import { UnsupportedOnPlatformError } from "../types";
 import { captureScreenshotFromDom } from "./domScreenshot";
+import {
+  clearCachedMedia,
+  downloadAndCacheMedia,
+  lookupCachedMedia,
+} from "./mediaCache";
 
 declare global {
   interface Window {
@@ -67,10 +67,6 @@ async function readStorageEstimate(): Promise<NativeMetrics> {
   }
 }
 
-/**
- * Nền tảng trình duyệt thuần. Không đo được CPU/RAM/nhiệt độ thật nên các field
- * đó để trống — chỉ vỏ native (Electron/Android) mới điền được.
- */
 export const webPlatform: NativePlatform = {
   kind: "web",
 

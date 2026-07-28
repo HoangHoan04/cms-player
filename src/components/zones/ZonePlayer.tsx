@@ -11,8 +11,6 @@ interface ZonePlayerProps {
 
 export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  // Gắn URL với đúng item đã tải xong, nhờ vậy trạng thái "đang tải" suy ra được
-  // mà không phải setState ngay trong thân effect.
   const [resolved, setResolved] = useState<{
     itemId: string;
     url: string;
@@ -49,7 +47,6 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     if (!currentItem || !mediaUrl) return;
 
     const type = currentItem.media.fileType;
-    // Video và audio tự chuyển khi phát hết, chỉ ảnh và HTML5 cần hẹn giờ
     if (type === "VIDEO" || type === "AUDIO" || type === "STREAM") return;
 
     timerRef.current = setTimeout(
@@ -97,7 +94,6 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           src={mediaUrl}
           autoPlay
           muted={requiresMutedAutoplay()}
-          // Một item duy nhất thì onEnded không đổi được index, phải để video tự lặp
           loop={isSingleItem}
           playsInline
           onEnded={() => goToNextItem(false)}

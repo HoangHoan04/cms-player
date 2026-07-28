@@ -26,10 +26,6 @@ function getDb(): Promise<IDBPDatabase> {
   return dbPromise;
 }
 
-/**
- * Object URL phải được tái sử dụng theo mediaId. Tạo mới mỗi lần phát sẽ rò rỉ
- * bộ nhớ dần cho tới khi thiết bị treo — player chạy liên tục nhiều tuần.
- */
 const objectUrls = new Map<string, { url: string; checksum: string }>();
 
 function toObjectUrl(mediaId: string, checksum: string, blob: Blob): string {

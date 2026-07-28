@@ -6,16 +6,10 @@ const TAP_WINDOW_MS = 3000;
 
 declare global {
   interface Window {
-    /** Lớp native gọi hàm này khi người dùng bấm tổ hợp mở cấu hình trên điều khiển TV. */
     __cmsOpenSettings?: () => void;
   }
 }
 
-/**
- * Màn hình cấu hình phải giấu khỏi người xem nhưng kỹ thuật viên vẫn mở được ở
- * hiện trường: bàn phím dùng Ctrl+Alt+Shift+S, màn cảm ứng và chuột dùng 5 lần
- * chạm vào góc trên bên trái, điều khiển TV thì lớp native gọi vào.
- */
 export function useSettingsGate() {
   const [isOpen, setIsOpen] = useState(false);
   const tapsRef = useRef<number[]>([]);

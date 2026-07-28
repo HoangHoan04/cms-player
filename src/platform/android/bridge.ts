@@ -1,11 +1,3 @@
-/**
- * Cầu nối tới lớp native Android.
- *
- * `@JavascriptInterface` chỉ truyền được kiểu nguyên thuỷ và chạy đồng bộ, nên
- * mọi tác vụ dài (tải media, chụp màn hình, cài bản cập nhật) đi qua một hàm
- * `invoke` duy nhất: JS gửi requestId, native làm việc ở background thread rồi
- * gọi ngược `window.__cmsNativeResolve` để trả kết quả.
- */
 export interface AndroidBridge {
   getMacAddress?: () => string;
   getDeviceModel?: () => string;
