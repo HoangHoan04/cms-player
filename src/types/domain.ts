@@ -3,7 +3,6 @@ export interface DeviceCredentials {
   accessToken: string;
   refreshToken: string;
   tokenExpiresAt: string;
-  /** Gắn với một lần cài trên một máy — tránh dùng chung credentials giữa các máy. */
   installId?: string;
 }
 
@@ -110,10 +109,8 @@ export type DeviceCommandType =
 export interface DeviceCommand {
   id: string;
   commandType: DeviceCommandType | string;
-  /** Server có thể trả jsonb đã parse hoặc chuỗi JSON thô tuỳ cách gửi lệnh. */
   payloadJson?: Record<string, unknown> | string;
   status: "PENDING" | "SENT" | "ACKED" | "FAILED";
-  /** Thời điểm admin bấm lệnh, dùng để bỏ qua lệnh đã quá cũ. */
   createdAt?: string;
 }
 

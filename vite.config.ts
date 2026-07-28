@@ -2,7 +2,6 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import { defineConfig } from "vite";
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
@@ -16,9 +15,11 @@ export default defineConfig({
       },
     },
   ],
-  // Đường dẫn tương đối để bundle chạy được cả khi phục vụ qua custom protocol
-  // của Electron và qua WebViewAssetLoader của Android, không chỉ ở web root.
   base: "./",
+  build: {
+    target: "chrome70",
+    cssTarget: "chrome70",
+  },
   server: {
     port: 3010,
     strictPort: true,

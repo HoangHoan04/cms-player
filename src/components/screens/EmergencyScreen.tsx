@@ -60,7 +60,6 @@ export function EmergencyScreen({ emergency }: EmergencyScreenProps) {
         fontFamily: "system-ui, -apple-system, sans-serif",
       }}
     >
-      {/* Background/Media Content */}
       {showMedia ? (
         isVideo ? (
           <video
@@ -87,7 +86,6 @@ export function EmergencyScreen({ emergency }: EmergencyScreenProps) {
           />
         )
       ) : (
-        // Fallback red screen while loading or if no media is selected
         <div
           style={{
             width: "100%",
@@ -105,12 +103,13 @@ export function EmergencyScreen({ emergency }: EmergencyScreenProps) {
             <div style={{ fontSize: "5rem", marginBottom: 20 }}>⚠️</div>
           )}
           <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: "1px" }}>
-            {emergency.message ? "THÔNG BÁO KHẨN CẤP" : "ĐANG TẢI THÔNG BÁO KHẨN CẤP..."}
+            {emergency.message
+              ? "THÔNG BÁO KHẨN CẤP"
+              : "ĐANG TẢI THÔNG BÁO KHẨN CẤP..."}
           </div>
         </div>
       )}
 
-      {/* Message Text Banner (Overlay) */}
       {emergency.message ? (
         <div
           style={{
@@ -129,7 +128,6 @@ export function EmergencyScreen({ emergency }: EmergencyScreenProps) {
             boxShadow: "0 -10px 30px rgba(0,0,0,0.5)",
           }}
         >
-          {/* Inject style for marquee animation if it doesn't exist */}
           <style>{`
             @keyframes emergency-marquee {
               0% { transform: translate3d(100%, 0, 0); }
@@ -141,9 +139,7 @@ export function EmergencyScreen({ emergency }: EmergencyScreenProps) {
               animation: emergency-marquee 20s linear infinite;
             }
           `}</style>
-          <div className="emergency-marquee-text">
-            {emergency.message}
-          </div>
+          <div className="emergency-marquee-text">{emergency.message}</div>
         </div>
       ) : null}
     </div>

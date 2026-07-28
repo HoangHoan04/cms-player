@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { EmergencyScreen } from "./components/screens/EmergencyScreen";
 import { EmptyContentScreen } from "./components/screens/EmptyContentScreen";
 import { LoadingScreen } from "./components/screens/LoadingScreen";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
-import { EmergencyScreen } from "./components/screens/EmergencyScreen";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
