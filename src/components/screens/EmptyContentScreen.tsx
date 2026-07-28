@@ -1,16 +1,14 @@
-interface EmptyContentScreenProps {
-  logoUrl?: string;
-  title?: string;
-  subtitle?: string;
-  accentColor?: string;
-}
-
 export function EmptyContentScreen({
   logoUrl,
   title = "Không có nội dung để phát",
   subtitle = "Thiết bị đã kết nối. Hãy thêm lịch phát trên hệ thống CMS.",
   accentColor = "#4f8cff",
-}: EmptyContentScreenProps) {
+}: {
+  logoUrl?: string;
+  title?: string;
+  subtitle?: string;
+  accentColor?: string;
+}) {
   return (
     <div style={styles.container}>
       <style>{keyframes}</style>

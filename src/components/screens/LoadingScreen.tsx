@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
 
-interface LoadingScreenProps {
-  logoUrl?: string;
-  title?: string;
-  subtitle?: string;
-  accentColor?: string;
-}
-
 export function LoadingScreen({
   logoUrl,
   title = "Đang tải nội dung",
   subtitle = "Vui lòng chờ trong giây lát...",
   accentColor = "#4f8cff",
-}: LoadingScreenProps) {
+}: {
+  logoUrl?: string;
+  title?: string;
+  subtitle?: string;
+  accentColor?: string;
+}) {
   const [dots, setDots] = useState(0);
 
   useEffect(() => {

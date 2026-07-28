@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { getPlatform } from "../../platform";
 import {
   clearStoredCredentials,
   getStoredCredentials,
@@ -12,12 +11,9 @@ import {
 } from "../../core/config/runtimeConfig";
 import { countPendingOutbox, flushOutbox } from "../../core/offline/outbox";
 import { clearMediaCache } from "../../core/sync/mediaSync";
+import { getPlatform } from "../../platform";
 
-interface SettingsScreenProps {
-  onClose: () => void;
-}
-
-export function SettingsScreen({ onClose }: SettingsScreenProps) {
+export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const config = getRuntimeConfig();
   const platform = getPlatform();
   const credentials = getStoredCredentials();
@@ -128,7 +124,9 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             placeholder="https://api.ten-ban.com/api"
           />
           <span style={styles.fieldHint}>
-            Dùng <code>https://</code> (Railway không hỗ trợ http). Có thể nhập thiếu <code>/api</code> — app tự thêm. Đổi server sẽ huỷ ghép nối và hiện mã mới sau khi khởi động lại.
+            Dùng <code>https://</code> (Railway không hỗ trợ http). Có thể nhập
+            thiếu <code>/api</code> — app tự thêm. Đổi server sẽ huỷ ghép nối và
+            hiện mã mới sau khi khởi động lại.
           </span>
         </label>
 
