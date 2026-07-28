@@ -58,6 +58,8 @@ export interface NativePlatform {
   readonly kind: PlatformKind;
 
   getAppVersion(): string;
+  /** ID duy nhất mỗi lần cài trên một máy (Electron). */
+  getInstallId?(): string;
   /** Android so sánh bản mới bằng versionCode chứ không bằng chuỗi versionName. */
   getAppVersionCode?(): number | undefined;
   getDeviceInfo(): Promise<NativeDeviceInfo>;

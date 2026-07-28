@@ -10,6 +10,7 @@ import type {
 export interface CmsNativeBridge {
   readonly kind: "electron";
   readonly appVersion: string;
+  readonly installId: string;
   readonly osType: string;
   getDeviceInfo(): Promise<NativeDeviceInfo>;
   getMetrics(): Promise<NativeMetrics>;
@@ -42,6 +43,8 @@ export function createElectronPlatform(
     kind: "electron",
 
     getAppVersion: () => bridge.appVersion,
+
+    getInstallId: () => bridge.installId,
 
     async getDeviceInfo(): Promise<NativeDeviceInfo> {
       const info = await bridge.getDeviceInfo();

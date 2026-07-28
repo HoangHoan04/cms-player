@@ -109,6 +109,12 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
               ? `Đã ghép — ${credentials.deviceId}`
               : "Chưa ghép nối"}
           </dd>
+          {platform.getInstallId?.() ? (
+            <>
+              <dt style={styles.infoKey}>Mã cài đặt máy</dt>
+              <dd style={styles.infoValue}>{platform.getInstallId()}</dd>
+            </>
+          ) : null}
           <dt style={styles.infoKey}>Hàng đợi chờ gửi</dt>
           <dd style={styles.infoValue}>{pendingCount} bản ghi</dd>
         </dl>
