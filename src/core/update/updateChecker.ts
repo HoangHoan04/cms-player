@@ -1,10 +1,9 @@
 import axios from "axios";
 import { apiClient } from "../../api/client";
+import type { UpdatePayload } from "../../platform";
 import { getPlatform } from "../../platform";
 import { getRuntimeConfig } from "../config/runtimeConfig";
-import type { UpdatePayload } from "../../platform";
 
-/** Chờ một lúc sau khi khởi động rồi mới hỏi bản mới, để nội dung lên hình trước. */
 const INITIAL_DELAY_MS = 60_000;
 
 interface UpdateCheckResponse {
@@ -52,8 +51,8 @@ export async function checkForUpdate(): Promise<UpdateCheckResponse | null> {
     );
     return data.data ?? (data as UpdateCheckResponse);
   } catch (error) {
-    // Server chưa bật phân hệ cập nhật thì bỏ qua, không spam log mỗi chu kỳ
-    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+    if (axios.isAxiosError(error) && error.response?.status === 404)
+      return null;
     console.warn("[update] Không kiểm tra được bản cập nhật:", error);
     return null;
   }

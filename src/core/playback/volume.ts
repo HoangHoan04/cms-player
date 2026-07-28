@@ -15,10 +15,6 @@ function loadPersisted(): number {
 
 let currentVolume = loadPersisted();
 
-/**
- * Trình duyệt chỉ cho tự phát video khi đã tắt tiếng. Vỏ native tắt được ràng
- * buộc đó nên video trên Electron/Android phát có tiếng ngay từ đầu.
- */
 export function requiresMutedAutoplay(): boolean {
   return getPlatform().kind === "web";
 }
@@ -46,7 +42,6 @@ export function setAppVolume(percent: number) {
   applyToAll();
 }
 
-/** Giữ mọi thẻ media mới tạo luôn đúng mức âm lượng đang đặt. */
 export function startVolumeManager(): () => void {
   applyToAll();
 

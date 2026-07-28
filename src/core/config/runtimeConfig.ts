@@ -1,6 +1,5 @@
 export interface RuntimeConfig {
   apiBaseUrl: string;
-  /** Nhãn hiển thị ở màn hình cấu hình, giúp kỹ thuật viên nhận diện máy. */
   deviceLabel?: string;
   settingsPin: string;
   heartbeatIntervalSec: number;
@@ -13,8 +12,7 @@ const OVERRIDE_KEY = "signage_runtime_config";
 const CONFIG_FILE = "runtime-config.json";
 
 const defaults: RuntimeConfig = {
-  apiBaseUrl:
-    import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4300/api",
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4300/api",
   settingsPin: "246813",
   heartbeatIntervalSec: 60,
   contentPollIntervalSec: 30,
@@ -24,7 +22,6 @@ const defaults: RuntimeConfig = {
 
 let current: RuntimeConfig = { ...defaults };
 
-/** Host production thường chỉ HTTPS; HTTP bị 301 làm axios đổi POST thành GET → 404. */
 const HTTPS_ONLY_HOSTS =
   /\.(railway\.app|vercel\.app|render\.com|fly\.dev|onrender\.com)$/i;
 
@@ -38,16 +35,17 @@ function normalizeBaseUrl(url: string): string {
   if (!trimmed) return trimmed;
 
   try {
-    const parsed = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+    const parsed = new URL(
+      trimmed.includes("://") ? trimmed : `https://${trimmed}`,
+    );
     if (parsed.protocol === "http:" && shouldForceHttps(parsed.hostname)) {
       parsed.protocol = "https:";
       trimmed = parsed.toString().replace(/\/+$/, "");
     }
   } catch {
-    // URL chưa hợp lệ — giữ nguyên để validate ở bước gọi API
+    //! URL chưa hợp lệ — giữ nguyên để validate ở bước gọi API
   }
 
-  // NestJS global prefix là /api — người cấu hình hay quên hậu tố này
   if (/\/api$/i.test(trimmed)) return trimmed;
   return `${trimmed}/api`;
 }
@@ -102,15 +100,11 @@ async function readConfigFile(): Promise<Partial<RuntimeConfig>> {
     if (!response.ok) return {};
     return sanitize(await response.json());
   } catch {
-    // Không có file cấu hình là bình thường: rơi về giá trị build-time
+    //! Không có file cấu hình là bình thường: rơi về giá trị build-time
     return {};
   }
 }
 
-/**
- * Thứ tự ưu tiên: cấu hình nhập tại máy > file runtime-config.json > biến build.
- * Nhờ vậy một bản cài đặt duy nhất dùng được cho nhiều server khác nhau.
- */
 export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   const fromFile = await readConfigFile();
   current = {

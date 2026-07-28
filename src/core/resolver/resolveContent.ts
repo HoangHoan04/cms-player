@@ -1,7 +1,7 @@
 import { apiClient } from "../../api/client";
+import type { ResolvedContent } from "../../types/domain";
 import { getStoredCredentials } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
-import type { ResolvedContent } from "../../types/domain";
 
 export async function resolveCurrentContent(): Promise<ResolvedContent> {
   const creds = getStoredCredentials();
@@ -15,7 +15,6 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
 
 export interface ContentResolverLoop {
   stop: () => void;
-  /** Kéo nội dung ngay, bỏ qua so sánh với lần trước để tải lại toàn bộ media. */
   refresh: () => Promise<void>;
 }
 
@@ -30,7 +29,6 @@ export function startContentResolverLoop(
   let running = false;
 
   const tick = async (force = false) => {
-    // Một lượt có thể kéo dài vì phải tải media, không để chồng lượt lên nhau
     if (running) return;
     running = true;
 

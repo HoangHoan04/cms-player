@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { bindInstallIdentity } from "./core/auth/deviceAuth.ts";
 import { loadRuntimeConfig } from "./core/config/runtimeConfig.ts";
 import { getPlatform } from "./platform";
@@ -17,7 +18,9 @@ loadRuntimeConfig()
   .finally(() => {
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
-        <App />
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
       </StrictMode>,
     );
   });

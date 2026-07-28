@@ -16,18 +16,18 @@ export function detectOsTypeFromUserAgent(): string | undefined {
   if (platform?.includes("android")) return "ANDROID";
   if (platform?.includes("chrome os")) return "CHROME_OS";
   if (platform?.includes("windows")) return "WINDOWS";
-  if (platform?.includes("macos") || platform?.includes("linux")) return "LINUX";
+  if (platform?.includes("macos") || platform?.includes("linux"))
+    return "LINUX";
 
   return undefined;
 }
 
-/** Vỏ native biết chính xác hệ điều hành, chuỗi user agent chỉ là phương án dự phòng. */
 export async function getOsType(): Promise<string | undefined> {
   try {
     const info = await getPlatform().getDeviceInfo();
     if (info.osType) return info.osType;
   } catch {
-    // Bridge native lỗi thì vẫn đoán được từ user agent
+    //! Bridge native lỗi thì vẫn đoán được từ user agent
   }
   return detectOsTypeFromUserAgent();
 }

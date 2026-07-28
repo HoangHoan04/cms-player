@@ -1,7 +1,7 @@
 import { createAndroidPlatform } from "./android";
 import { createElectronPlatform } from "./electron";
-import { webPlatform } from "./web";
 import type { NativePlatform } from "./types";
+import { webPlatform } from "./web";
 
 let resolved: NativePlatform | null = null;
 

@@ -1,4 +1,3 @@
-import { invokeNative, parseJsonSafely, type AndroidBridge } from "./bridge";
 import type {
   CachedMedia,
   MediaRef,
@@ -7,6 +6,7 @@ import type {
   NativePlatform,
   UpdatePayload,
 } from "../types";
+import { invokeNative, parseJsonSafely, type AndroidBridge } from "./bridge";
 
 function emptyToUndefined(value?: string): string | undefined {
   const trimmed = value?.trim();
@@ -48,7 +48,9 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
 
     getMetrics(): Promise<NativeMetrics> {
       const raw = bridge.getMetricsJson?.();
-      return Promise.resolve(raw ? parseJsonSafely<NativeMetrics>(raw, {}) : {});
+      return Promise.resolve(
+        raw ? parseJsonSafely<NativeMetrics>(raw, {}) : {},
+      );
     },
 
     async lookupMedia(media: MediaRef): Promise<CachedMedia | null> {

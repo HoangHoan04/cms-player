@@ -9,7 +9,6 @@ export function registerForceSyncHandler(fn: ForceSyncHandler): () => void {
   };
 }
 
-/** Kéo lại nội dung ngay, dùng cho lệnh SYNC_NOW và sau khi xoá cache. */
 export async function requestForceSync(): Promise<void> {
   window.dispatchEvent(new CustomEvent("cms:force-sync"));
 

@@ -1,5 +1,6 @@
 import { apiClient } from "../../api/client";
 import { getPlatform } from "../../platform";
+import type { DeviceCommand } from "../../types/domain";
 import { getStoredCredentials } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
 import { requestForceSync } from "../content/forceSync";
@@ -8,22 +9,11 @@ import { setAppVolume } from "../playback/volume";
 import { clearMediaCache } from "../sync/mediaSync";
 import { checkForUpdate } from "../update/updateChecker";
 import { uploadScreenshot } from "./screenshot";
-import type { DeviceCommand } from "../../types/domain";
 
-/**
- * Lệnh gây gián đoạn hiển thị mà nằm chờ quá lâu thì không được chạy nữa: máy
- * offline một tuần rồi bật lên không nên tự khởi động lại hay tắt nguồn vì một
- * cái nút ai đó đã bấm từ tuần trước.
- */
 const DISRUPTIVE_COMMAND_MAX_AGE_MS = 30 * 60_000;
 
 interface CommandHandler {
-  /**
-   * Lệnh làm mất tiến trình (reboot, tắt nguồn, cài bản mới) phải báo kết quả
-   * trước khi thực thi, nếu không server sẽ không bao giờ nhận được ack.
-   */
   ackBeforeRun?: boolean;
-  /** Bỏ qua nếu lệnh đã cũ hơn ngưỡng, thay vì thi hành muộn. */
   expires?: boolean;
   run: (command: DeviceCommand) => Promise<void>;
 }
@@ -89,7 +79,6 @@ const handlers: Record<string, CommandHandler> = {
     expires: true,
     run: async (command) => {
       const payload = readPayload(command);
-      // Admin thường bấm "cập nhật" mà không kèm link, khi đó tự hỏi server bản mới
       const resolved = payload.url
         ? payload
         : ((await checkForUpdate()) ?? payload);
@@ -108,7 +97,6 @@ const handlers: Record<string, CommandHandler> = {
       try {
         await getPlatform().setSystemVolume(percent);
       } catch (err) {
-        // Âm lượng trong app đã đổi rồi, chỉnh mức hệ điều hành chỉ là bổ sung
         console.warn("[command] Không chỉnh được âm lượng hệ điều hành:", err);
       }
     },
