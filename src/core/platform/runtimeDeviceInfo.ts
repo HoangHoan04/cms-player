@@ -1,4 +1,5 @@
 import { getPlatform } from "../../platform";
+import { randomUUID } from "../util/randomId";
 import { detectOsTypeFromUserAgent } from "./osType";
 
 const DEVICE_ID_KEY = "signage_device_id";
@@ -170,7 +171,7 @@ function getStableDeviceId(): string {
   const stored = localStorage.getItem(DEVICE_ID_KEY);
   if (stored) return stored;
 
-  const generated = crypto.randomUUID();
+  const generated = randomUUID();
   localStorage.setItem(DEVICE_ID_KEY, generated);
   return generated;
 }
