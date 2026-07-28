@@ -5,7 +5,9 @@ import {
   getStoredCredentials,
 } from "../../core/auth/deviceAuth";
 import {
+  getApiBaseUrl,
   getRuntimeConfig,
+  isSameApiBaseUrl,
   saveRuntimeConfigOverride,
 } from "../../core/config/runtimeConfig";
 import { countPendingOutbox, flushOutbox } from "../../core/offline/outbox";
@@ -117,8 +119,11 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             style={styles.input}
             value={apiBaseUrl}
             onChange={(e) => setApiBaseUrl(e.target.value)}
-            placeholder="http://192.168.1.10:4300/api"
+            placeholder="https://api.ten-ban.com/api"
           />
+          <span style={styles.fieldHint}>
+            Dùng <code>https://</code> (Railway không hỗ trợ http). Có thể nhập thiếu <code>/api</code> — app tự thêm. Đổi server sẽ huỷ ghép nối và hiện mã mới sau khi khởi động lại.
+          </span>
         </label>
 
         <label style={styles.label}>
@@ -137,7 +142,18 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             disabled={busy}
             onClick={() =>
               void runAction("Lưu cấu hình", async () => {
+                const previousUrl = getRuntimeConfig().apiBaseUrl;
                 saveRuntimeConfigOverride({ apiBaseUrl, deviceLabel });
+                const resolvedUrl = getApiBaseUrl();
+                // Đổi server = thiết bị phải ghép lại, nếu không app giữ token cũ và không hiện mã
+                if (!isSameApiBaseUrl(previousUrl, apiBaseUrl)) {
+                  clearStoredCredentials();
+                }
+                await getPlatform().saveRuntimeConfig?.({
+                  apiBaseUrl: resolvedUrl,
+                  deviceLabel: deviceLabel.trim() || undefined,
+                });
+                await getPlatform().setApiBaseUrl?.(resolvedUrl);
                 await getPlatform().restartApp();
               })
             }
@@ -272,4 +288,11 @@ const styles = {
   },
   infoKey: { color: "rgba(255,255,255,0.45)" },
   infoValue: { margin: 0, color: "#fff", wordBreak: "break-all" },
+  fieldHint: {
+    display: "block",
+    marginTop: 6,
+    fontSize: 12,
+    color: "rgba(255,255,255,0.4)",
+    lineHeight: 1.4,
+  },
 } satisfies Record<string, CSSProperties>;

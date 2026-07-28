@@ -2,6 +2,7 @@ import axios from "axios";
 import {
   clearStoredCredentials,
   getStoredCredentials,
+  isLikelyJwt,
   refreshDeviceToken,
 } from "../core/auth/deviceAuth";
 import { getApiBaseUrl } from "../core/config/runtimeConfig";
@@ -31,6 +32,12 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config;
 
     if (error.response?.status === 401 && !originalRequest._retry) {
+      const creds = getStoredCredentials();
+      if (!creds?.refreshToken || !isLikelyJwt(creds.refreshToken)) {
+        clearStoredCredentials();
+        return Promise.reject(error);
+      }
+
       originalRequest._retry = true;
 
       if (isRefreshing && refreshPromise) {

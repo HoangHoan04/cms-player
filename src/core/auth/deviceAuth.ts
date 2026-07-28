@@ -1,12 +1,46 @@
+import axios from "axios";
 import { apiClient } from "../../api/client";
+import { getApiBaseUrl } from "../config/runtimeConfig";
 import { getOsType } from "../platform/osType";
 import type { DeviceCredentials } from "../../types/domain";
 
 const STORAGE_KEY = "signage_device_credentials";
 
+/** JWT hợp lệ có dạng header.payload.signature — tránh gửi rác lên server. */
+export function isLikelyJwt(token: unknown): token is string {
+  return (
+    typeof token === "string" &&
+    /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)
+  );
+}
+
+function isValidStoredCredentials(
+  value: unknown,
+): value is DeviceCredentials {
+  if (!value || typeof value !== "object") return false;
+  const creds = value as DeviceCredentials;
+  return (
+    typeof creds.deviceId === "string" &&
+    creds.deviceId.length > 0 &&
+    isLikelyJwt(creds.accessToken) &&
+    isLikelyJwt(creds.refreshToken)
+  );
+}
+
 export function getStoredCredentials(): DeviceCredentials | null {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  return raw ? JSON.parse(raw) : null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isValidStoredCredentials(parsed)) {
+      clearStoredCredentials();
+      return null;
+    }
+    return parsed;
+  } catch {
+    clearStoredCredentials();
+    return null;
+  }
 }
 
 export function storeCredentials(creds: DeviceCredentials) {
@@ -15,6 +49,33 @@ export function storeCredentials(creds: DeviceCredentials) {
 
 export function clearStoredCredentials() {
   localStorage.removeItem(STORAGE_KEY);
+}
+
+function formatPairingError(err: unknown): string {
+  if (axios.isAxiosError(err)) {
+    if (err.code === "ERR_NETWORK" || !err.response) {
+      return `Không kết nối được server tại ${getApiBaseUrl()}. Kiểm tra địa chỉ API, mạng và HTTPS.`;
+    }
+    const body = err.response.data as { message?: string | string[] } | undefined;
+    const msg = body?.message;
+    const text = Array.isArray(msg)
+      ? msg.join(", ")
+      : typeof msg === "string"
+        ? msg
+        : "";
+
+    if (
+      err.response.status === 404 &&
+      /cannot get/i.test(text) &&
+      getApiBaseUrl().startsWith("http://")
+    ) {
+      return `Server ${getApiBaseUrl()} từ chối HTTP (Railway cần HTTPS). Mở cấu hình Ctrl+Alt+Shift+S và dùng https://...`;
+    }
+
+    if (text) return text;
+    return `Lỗi ${err.response.status}: ${err.message}`;
+  }
+  return (err as Error).message || "Không rõ nguyên nhân";
 }
 
 export async function requestPairingCode(): Promise<{
@@ -27,7 +88,11 @@ export async function requestPairingCode(): Promise<{
     deviceHintCode,
     ...(osType ? { osType } : {}),
   });
-  return data.data || data;
+  const payload = data.data || data;
+  if (!payload?.code) {
+    throw new Error("Server không trả về mã ghép nối");
+  }
+  return payload;
 }
 
 export async function pollPairingStatus(
@@ -57,13 +122,26 @@ export async function pollPairingStatus(
   return null;
 }
 
-export async function ensureDevicePaired(
+/** Token cũ có thể còn trong localStorage dù server đã đổi — thử refresh trước khi bỏ qua màn ghép nối. */
+async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
+  const existing = getStoredCredentials();
+  if (!existing?.refreshToken) {
+    if (existing) clearStoredCredentials();
+    return null;
+  }
+
+  try {
+    return await refreshDeviceToken();
+  } catch {
+    clearStoredCredentials();
+    return null;
+  }
+}
+
+function waitForPairingCompletion(
+  code: string,
   onShowCode: (code: string) => void,
 ): Promise<DeviceCredentials> {
-  const existing = getStoredCredentials();
-  if (existing) return existing;
-
-  const { code } = await requestPairingCode();
   onShowCode(code);
 
   return new Promise((resolve, reject) => {
@@ -82,9 +160,26 @@ export async function ensureDevicePaired(
   });
 }
 
+export async function ensureDevicePaired(
+  onShowCode: (code: string) => void,
+): Promise<DeviceCredentials> {
+  const reused = await tryReuseStoredCredentials();
+  if (reused) return reused;
+
+  try {
+    const { code } = await requestPairingCode();
+    return await waitForPairingCompletion(code, onShowCode);
+  } catch (err) {
+    throw new Error(formatPairingError(err));
+  }
+}
+
 export async function refreshDeviceToken(): Promise<DeviceCredentials> {
   const current = getStoredCredentials();
-  if (!current?.refreshToken) throw new Error("Chưa có credentials để refresh");
+  if (!current?.refreshToken || !isLikelyJwt(current.refreshToken)) {
+    clearStoredCredentials();
+    throw new Error("Chưa có credentials hợp lệ để refresh");
+  }
 
   const { data } = await apiClient.post("/player/device/token/refresh", {
     refreshToken: current.refreshToken,

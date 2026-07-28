@@ -4,6 +4,7 @@ import { LoadingScreen } from "./components/screens/LoadingScreen";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
+import { getApiBaseUrl } from "./core/config/runtimeConfig";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
 import { setCurrentLayoutInfo } from "./core/content/currentLayout";
 import { registerForceSyncHandler } from "./core/content/forceSync";
@@ -20,6 +21,9 @@ const LOGO_URL = `${import.meta.env.BASE_URL}favicon.png`;
 
 function App() {
   const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [isBooting, setIsBooting] = useState(true);
+  const [contentError, setContentError] = useState<string | null>(null);
   const [content, setContent] = useState<ResolvedContent | null>(null);
   const settings = useSettingsGate();
 
@@ -31,41 +35,58 @@ function App() {
       cleanupFns.push(startVolumeManager());
       cleanupFns.push(startOutboxFlushLoop());
 
+      setStartupError(null);
+      setContentError(null);
+      setIsBooting(true);
+
       await ensureDevicePaired(setPairingCode);
       if (disposed) return;
       setPairingCode(null);
+      setIsBooting(false);
 
       cleanupFns.push(startHeartbeatLoop());
       cleanupFns.push(startCommandPollerLoop());
       cleanupFns.push(startUpdateCheckLoop());
 
-      const resolver = startContentResolverLoop(async (resolved) => {
-        setContent(resolved);
+      const resolver = startContentResolverLoop(
+        async (resolved) => {
+          setContentError(null);
+          setContent(resolved);
 
-        if (resolved.type === "PLAYLIST" && resolved.layout) {
-          setCurrentLayoutInfo({
-            id: resolved.layout.id,
-            name: resolved.layout.name,
-          });
-        } else {
-          setCurrentLayoutInfo(null);
-        }
+          if (resolved.type === "PLAYLIST" && resolved.layout) {
+            setCurrentLayoutInfo({
+              id: resolved.layout.id,
+              name: resolved.layout.name,
+            });
+          } else {
+            setCurrentLayoutInfo(null);
+          }
 
-        if (resolved.type === "PLAYLIST" && resolved.playlist) {
-          await preloadPlaylistMedia(
-            resolved.playlist.items.map((item) => item.media),
-          );
-        }
+          if (resolved.type === "PLAYLIST" && resolved.playlist) {
+            await preloadPlaylistMedia(
+              resolved.playlist.items.map((item) => item.media),
+            );
+          }
 
-        if (resolved.type === "EMERGENCY" && resolved.emergency?.media) {
-          await preloadPlaylistMedia([resolved.emergency.media]);
-        }
-      });
+          if (resolved.type === "EMERGENCY" && resolved.emergency?.media) {
+            await preloadPlaylistMedia([resolved.emergency.media]);
+          }
+        },
+        undefined,
+        (err) => {
+          if (!disposed) setContentError(err.message);
+        },
+      );
 
       cleanupFns.push(resolver.stop);
       cleanupFns.push(registerForceSyncHandler(resolver.refresh));
     })().catch((err) => {
       console.error("[app] Khởi động thất bại:", err);
+      if (!disposed) {
+        setPairingCode(null);
+        setIsBooting(false);
+        setStartupError((err as Error).message);
+      }
     });
 
     return () => {
@@ -80,7 +101,7 @@ function App() {
 
   return (
     <>
-      {renderContent(pairingCode, content)}
+      {renderContent(pairingCode, startupError, isBooting, contentError, content)}
       {settingsOverlay}
     </>
   );
@@ -88,6 +109,9 @@ function App() {
 
 function renderContent(
   pairingCode: string | null,
+  startupError: string | null,
+  isBooting: boolean,
+  contentError: string | null,
   content: ResolvedContent | null,
 ) {
   if (pairingCode) {
@@ -96,16 +120,82 @@ function renderContent(
         className="pairing-screen"
         style={{
           display: "flex",
+          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
           height: "100vh",
           color: "#fff",
           background: "#111",
-          fontSize: 32,
+          padding: 24,
+          textAlign: "center",
+          gap: 16,
         }}
       >
-        Nhập mã này vào CMS: <b style={{ marginLeft: 12 }}>{pairingCode}</b>
+        <div style={{ fontSize: 18, opacity: 0.7 }}>Ghép nối thiết bị</div>
+        <div style={{ fontSize: 14, opacity: 0.5, wordBreak: "break-all" }}>
+          Server: {getApiBaseUrl()}
+        </div>
+        <div style={{ fontSize: 48, fontWeight: 700, letterSpacing: 8 }}>
+          {pairingCode}
+        </div>
+        <div style={{ fontSize: 16, opacity: 0.8 }}>
+          Nhập mã này vào CMS Admin → Thiết bị → Ghép nối
+        </div>
+        <div style={{ fontSize: 13, opacity: 0.45 }}>
+          Ctrl+Alt+Shift+S để đổi địa chỉ server
+        </div>
       </div>
+    );
+  }
+
+  if (startupError) {
+    return (
+      <div
+        className="startup-error-screen"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100vh",
+          color: "#fff",
+          background: "#1a1010",
+          padding: 32,
+          textAlign: "center",
+          gap: 16,
+        }}
+      >
+        <div style={{ fontSize: 22, fontWeight: 600, color: "#ff8a8a" }}>
+          Không khởi động được player
+        </div>
+        <div style={{ fontSize: 14, opacity: 0.55, wordBreak: "break-all" }}>
+          Server hiện tại: {getApiBaseUrl()}
+        </div>
+        <div
+          style={{
+            maxWidth: 560,
+            fontSize: 15,
+            lineHeight: 1.5,
+            color: "rgba(255,255,255,0.85)",
+          }}
+        >
+          {startupError}
+        </div>
+        <div style={{ fontSize: 14, opacity: 0.6 }}>
+          Mở cấu hình bằng Ctrl+Alt+Shift+S, kiểm tra URL API (phải có HTTPS nếu admin dùng HTTPS), rồi bấm &quot;Lưu và khởi động lại&quot;.
+        </div>
+      </div>
+    );
+  }
+
+  if (isBooting && !pairingCode) {
+    return (
+      <LoadingScreen
+        title="Đang kết nối server"
+        subtitle={`Đang liên hệ ${getApiBaseUrl()}...`}
+        accentColor="#4f8cff"
+        logoUrl={LOGO_URL}
+      />
     );
   }
 
@@ -113,7 +203,11 @@ function renderContent(
     return (
       <LoadingScreen
         title="Đang tải nội dung"
-        subtitle="Đang đồng bộ dữ liệu với hệ thống..."
+        subtitle={
+          contentError
+            ? `Lỗi: ${contentError} — đang thử lại...`
+            : "Đang đồng bộ dữ liệu với hệ thống..."
+        }
         accentColor="#4f8cff"
         logoUrl={LOGO_URL}
       />

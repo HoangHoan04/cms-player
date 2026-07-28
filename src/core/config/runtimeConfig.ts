@@ -24,8 +24,36 @@ const defaults: RuntimeConfig = {
 
 let current: RuntimeConfig = { ...defaults };
 
+/** Host production thường chỉ HTTPS; HTTP bị 301 làm axios đổi POST thành GET → 404. */
+const HTTPS_ONLY_HOSTS =
+  /\.(railway\.app|vercel\.app|render\.com|fly\.dev|onrender\.com)$/i;
+
+function shouldForceHttps(hostname: string): boolean {
+  if (hostname === "localhost" || hostname === "127.0.0.1") return false;
+  return HTTPS_ONLY_HOSTS.test(hostname);
+}
+
 function normalizeBaseUrl(url: string): string {
-  return url.trim().replace(/\/+$/, "");
+  let trimmed = url.trim().replace(/\/+$/, "");
+  if (!trimmed) return trimmed;
+
+  try {
+    const parsed = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+    if (parsed.protocol === "http:" && shouldForceHttps(parsed.hostname)) {
+      parsed.protocol = "https:";
+      trimmed = parsed.toString().replace(/\/+$/, "");
+    }
+  } catch {
+    // URL chưa hợp lệ — giữ nguyên để validate ở bước gọi API
+  }
+
+  // NestJS global prefix là /api — người cấu hình hay quên hậu tố này
+  if (/\/api$/i.test(trimmed)) return trimmed;
+  return `${trimmed}/api`;
+}
+
+export function isSameApiBaseUrl(a: string, b: string): boolean {
+  return normalizeBaseUrl(a) === normalizeBaseUrl(b);
 }
 
 function sanitize(partial: Partial<RuntimeConfig>): Partial<RuntimeConfig> {
