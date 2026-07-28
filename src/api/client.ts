@@ -4,13 +4,16 @@ import {
   getStoredCredentials,
   refreshDeviceToken,
 } from "../core/auth/deviceAuth";
+import { getApiBaseUrl } from "../core/config/runtimeConfig";
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
   timeout: 15000,
 });
 
 apiClient.interceptors.request.use((config) => {
+  // Đọc lại mỗi request để đổi server tại chỗ có hiệu lực ngay, không cần reload
+  config.baseURL = getApiBaseUrl();
+
   const creds = getStoredCredentials();
   if (creds?.accessToken) {
     config.headers = config.headers ?? {};

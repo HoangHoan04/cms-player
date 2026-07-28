@@ -1,6 +1,2 @@
-export {
-  collectDeviceProfile,
-  collectStorageEstimate,
-  getOsType,
-} from "./runtimeDeviceInfo";
+export { collectDeviceProfile, getOsType } from "./runtimeDeviceInfo";
 export type { DeviceProfilePayload } from "./runtimeDeviceInfo";

@@ -1,10 +1,17 @@
-import { apiClient } from "../../api/client";
+import { getPlatform } from "../../platform";
 import { getStoredCredentials } from "../auth/deviceAuth";
+import { getRuntimeConfig } from "../config/runtimeConfig";
 import { getCurrentLayoutInfo } from "../content/currentLayout";
-import { collectDeviceProfile } from "../platform/deviceProfile";
-import { getOsType } from "../platform/osType";
+import { postReliable } from "../offline/outbox";
+import { collectDeviceProfile } from "../platform/runtimeDeviceInfo";
 
-export function startHeartbeatLoop(intervalMs = 60_000): () => void {
+/**
+ * Heartbeat cũ gửi bù sau nhiều giờ chỉ làm nhiễu lịch sử giám sát, nên hàng đợi
+ * chỉ giữ bản mới nhất và bỏ luôn nếu đã quá hạn này.
+ */
+const HEARTBEAT_MAX_AGE_MS = 5 * 60_000;
+
+export function startHeartbeatLoop(intervalMs?: number): () => void {
   const creds = getStoredCredentials();
   const deviceId = creds?.deviceId;
   if (!deviceId) {
@@ -12,24 +19,27 @@ export function startHeartbeatLoop(intervalMs = 60_000): () => void {
     return () => {};
   }
 
+  const period = intervalMs ?? getRuntimeConfig().heartbeatIntervalSec * 1000;
+
   const send = async () => {
     try {
-      const layoutInfo = getCurrentLayoutInfo();
-      const profile = await collectDeviceProfile(layoutInfo);
-      const osType = getOsType();
+      const profile = await collectDeviceProfile(getCurrentLayoutInfo());
 
-      await apiClient.post(`/player/device/${deviceId}/heartbeat`, {
-        appVersion: import.meta.env.VITE_APP_VERSION ?? "1.0.0",
-        networkType: navigator.onLine ? "WIFI" : undefined,
-        ...(osType ? { osType } : {}),
-        ...profile,
-      });
+      await postReliable(
+        `/player/device/${deviceId}/heartbeat`,
+        {
+          appVersion: getPlatform().getAppVersion(),
+          networkType: navigator.onLine ? "WIFI" : undefined,
+          ...profile,
+        },
+        { dedupeKey: "heartbeat", maxAgeMs: HEARTBEAT_MAX_AGE_MS },
+      );
     } catch (err) {
       console.error("[heartbeat] Gửi heartbeat thất bại:", err);
     }
   };
 
-  send();
-  const timer = setInterval(send, intervalMs);
+  void send();
+  const timer = setInterval(() => void send(), period);
   return () => clearInterval(timer);
 }
