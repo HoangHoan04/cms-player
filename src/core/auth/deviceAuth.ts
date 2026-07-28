@@ -1,16 +1,13 @@
 import axios from "axios";
 import { apiClient } from "../../api/client";
+import type { DeviceCredentials } from "../../types/domain";
 import { getApiBaseUrl } from "../config/runtimeConfig";
 import { getOsType } from "../platform/osType";
 import { randomUUID } from "../util/randomId";
-import type { DeviceCredentials } from "../../types/domain";
 
 const STORAGE_KEY = "signage_device_credentials";
 
-/** ID cài đặt trên máy hiện tại (Electron) — credentials phải khớp mới được dùng. */
 let boundInstallId: string | null = null;
-
-/** Gọi trước mọi request API: gắn/ghi credentials theo từng máy cài. */
 export function bindInstallIdentity(installId: string | undefined): void {
   if (!installId) return;
   boundInstallId = installId;
@@ -42,7 +39,6 @@ export function getBoundInstallId(): string | null {
   return boundInstallId;
 }
 
-/** JWT hợp lệ có dạng header.payload.signature — tránh gửi rác lên server. */
 export function isLikelyJwt(token: unknown): token is string {
   return (
     typeof token === "string" &&
@@ -50,9 +46,7 @@ export function isLikelyJwt(token: unknown): token is string {
   );
 }
 
-function isValidStoredCredentials(
-  value: unknown,
-): value is DeviceCredentials {
+function isValidStoredCredentials(value: unknown): value is DeviceCredentials {
   if (!value || typeof value !== "object") return false;
   const creds = value as DeviceCredentials;
   return (
@@ -88,7 +82,9 @@ export function getStoredCredentials(): DeviceCredentials | null {
 }
 
 export function storeCredentials(creds: DeviceCredentials) {
-  const payload = boundInstallId ? { ...creds, installId: boundInstallId } : creds;
+  const payload = boundInstallId
+    ? { ...creds, installId: boundInstallId }
+    : creds;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
 }
 
@@ -101,7 +97,9 @@ function formatPairingError(err: unknown): string {
     if (err.code === "ERR_NETWORK" || !err.response) {
       return `Không kết nối được server tại ${getApiBaseUrl()}. Kiểm tra địa chỉ API, mạng và HTTPS.`;
     }
-    const body = err.response.data as { message?: string | string[] } | undefined;
+    const body = err.response.data as
+      | { message?: string | string[] }
+      | undefined;
     const msg = body?.message;
     const text = Array.isArray(msg)
       ? msg.join(", ")
@@ -167,7 +165,6 @@ export async function pollPairingStatus(
   return null;
 }
 
-/** Token cũ có thể còn trong localStorage dù server đã đổi — thử refresh trước khi bỏ qua màn ghép nối. */
 async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
   const existing = getStoredCredentials();
   if (!existing?.refreshToken) {
