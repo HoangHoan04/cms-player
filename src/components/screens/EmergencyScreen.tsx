@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { ensureMediaSynced } from "../../core/sync/mediaSync";
 import type { ResolvedEmergency } from "../../types/domain";
 
-interface EmergencyScreenProps {
+export function EmergencyScreen({
+  emergency,
+}: {
   emergency: ResolvedEmergency;
-}
-
-export function EmergencyScreen({ emergency }: EmergencyScreenProps) {
+}) {
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!emergency.media);
 
