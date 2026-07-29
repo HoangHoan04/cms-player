@@ -1,13 +1,15 @@
 import { getStoredCredentials } from "../auth/deviceAuth";
 import { postReliable } from "../offline/outbox";
 
+import { EPopStatus } from "../../types/enums";
+
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function reportProofOfPlay(
   mediaId: string,
   playedAt: Date,
   durationServed: number,
-  status: "SUCCESS" | "INTERRUPTED" | "SKIPPED" = "SUCCESS",
+  status: EPopStatus = EPopStatus.SUCCESS,
   playlistId?: string,
 ) {
   const creds = getStoredCredentials();

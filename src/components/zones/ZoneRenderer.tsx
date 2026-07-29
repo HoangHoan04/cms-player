@@ -2,6 +2,8 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { Layout, ResolvedPlaylistItem } from "../../types/domain";
 import { ZonePlayer } from "./ZonePlayer";
 
+import { EOrientation } from "../../types/enums";
+
 interface ZoneRendererProps {
   layout: Layout;
   items: ResolvedPlaylistItem[];
@@ -38,8 +40,8 @@ export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
   const zones = Array.isArray(layout.zonesJson) ? layout.zonesJson : [];
 
   // Determine layout target dimensions
-  const layoutW = layout.width || (layout.orientation === "PORTRAIT" ? 1080 : 1920);
-  const layoutH = layout.height || (layout.orientation === "PORTRAIT" ? 1920 : 1080);
+  const layoutW = layout.width || (layout.orientation === EOrientation.PORTRAIT ? 1080 : 1920);
+  const layoutH = layout.height || (layout.orientation === EOrientation.PORTRAIT ? 1920 : 1080);
 
   // Calculate scaling factor to fit layout in viewport while maintaining aspect ratio
   const scale = Math.min(windowSize.width / layoutW, windowSize.height / layoutH);

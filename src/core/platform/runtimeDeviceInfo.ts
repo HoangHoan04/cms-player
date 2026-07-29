@@ -1,6 +1,7 @@
 import { getPlatform } from "../../platform";
 import { randomUUID } from "../util/randomId";
 import { detectOsTypeFromUserAgent } from "./osType";
+import { EOrientation, EOsType, EScreenType } from "../../types/enums";
 
 const DEVICE_ID_KEY = "signage_device_id";
 
@@ -181,11 +182,11 @@ function formatPseudoMacFromDeviceId(deviceId: string): string {
   return hex.match(/.{2}/g)?.join(":") || hex;
 }
 
-function inferScreenType(width: number, height: number): string {
+function inferScreenType(width: number, height: number): EScreenType {
   const maxSide = Math.max(width, height);
-  if (maxSide >= 1920) return "DIGITAL_SIGNAGE";
-  if (maxSide >= 1280) return "DISPLAY";
-  return "TABLET";
+  if (maxSide >= 1920) return EScreenType.DIGITAL_SIGNAGE;
+  if (maxSide >= 1280) return EScreenType.DISPLAY;
+  return EScreenType.TABLET;
 }
 
 function buildScreenName(
@@ -234,7 +235,7 @@ export async function collectDeviceProfile(
 ): Promise<DeviceProfilePayload> {
   const screenWidth = window.screen.width * (window.devicePixelRatio || 1);
   const screenHeight = window.screen.height * (window.devicePixelRatio || 1);
-  const orientation = screenWidth >= screenHeight ? "LANDSCAPE" : "PORTRAIT";
+  const orientation = screenWidth >= screenHeight ? EOrientation.LANDSCAPE : EOrientation.PORTRAIT;
 
   const ua = navigator.userAgent;
   const platform = getPlatform();
@@ -280,7 +281,7 @@ export async function collectDeviceProfile(
     customId: deviceId,
     currentLayoutId: layoutInfo?.id,
     currentLayoutName: layoutInfo?.name,
-    osType: nativeInfo?.osType || detectOsTypeFromUserAgent(),
+    osType: (nativeInfo?.osType as EOsType) || detectOsTypeFromUserAgent(),
     // Chỉ gửi số liệu nào nền tảng đo được thật, tránh bịa số cho dashboard
     cpuUsage: metrics.cpuUsage,
     ramUsage: metrics.ramUsage,

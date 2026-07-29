@@ -1,3 +1,11 @@
+import {
+  EApprovalStatus,
+  ECommandStatus,
+  EContentType,
+  EFileType,
+  ETargetType,
+} from "./enums";
+
 export interface DeviceCredentials {
   deviceId: string;
   accessToken: string;
@@ -26,7 +34,7 @@ export interface Layout {
 export interface Media {
   id: string;
   fileUrl: string;
-  fileType: "IMAGE" | "VIDEO" | "AUDIO" | "STREAM" | "HTML5";
+  fileType: EFileType;
   checksum: string;
 }
 
@@ -49,7 +57,7 @@ export interface ResolvedPlaylistItem {
 export interface Playlist {
   id: string;
   layoutId: string;
-  approvalStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
+  approvalStatus: EApprovalStatus;
   items: PlaylistItem[];
 }
 
@@ -57,14 +65,14 @@ export interface ResolvedPlaylist {
   id: string;
   name?: string;
   layoutId: string;
-  approvalStatus: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
+  approvalStatus: EApprovalStatus;
   items: ResolvedPlaylistItem[];
 }
 
 export interface PlaylistTarget {
   id: string;
   playlistId: string;
-  targetType: "DEVICE" | "BRANCH" | "DEVICE_GROUP";
+  targetType: ETargetType;
   deviceId?: string;
   branchId?: string;
   deviceGroupId?: string;
@@ -80,7 +88,7 @@ export interface PlaylistTarget {
 export interface EmergencyBroadcast {
   id: string;
   mediaId: string;
-  targetType: "DEVICE" | "BRANCH" | "DEVICE_GROUP";
+  targetType: ETargetType;
   deviceId?: string;
   branchId?: string;
   deviceGroupId?: string;
@@ -110,12 +118,12 @@ export interface DeviceCommand {
   id: string;
   commandType: DeviceCommandType | string;
   payloadJson?: Record<string, unknown> | string;
-  status: "PENDING" | "SENT" | "ACKED" | "FAILED";
+  status: ECommandStatus;
   createdAt?: string;
 }
 
 export interface ResolvedContent {
-  type: "EMERGENCY" | "PLAYLIST" | "NONE";
+  type: EContentType;
   layout?: Layout;
   playlist?: ResolvedPlaylist;
   emergency?: ResolvedEmergency;

@@ -27,8 +27,7 @@ function applyToElement(element: HTMLMediaElement) {
 }
 
 function applyToAll(root: ParentNode = document) {
-  root
-    .querySelectorAll<HTMLMediaElement>("video, audio")
+  Array.from(root.querySelectorAll<HTMLMediaElement>("video, audio"))
     .forEach(applyToElement);
 }
 
@@ -47,11 +46,11 @@ export function startVolumeManager(): () => void {
 
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (!(node instanceof HTMLElement)) continue;
+      Array.from(mutation.addedNodes).forEach((node) => {
+        if (!(node instanceof HTMLElement)) return;
         if (node instanceof HTMLMediaElement) applyToElement(node);
         else applyToAll(node);
-      }
+      });
     }
   });
 

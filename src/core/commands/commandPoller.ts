@@ -110,6 +110,23 @@ const handlers: Record<string, CommandHandler> = {
   },
   SYNC_NOW: { run: syncNow },
   SYNC_CONTENT: { run: syncNow },
+  SYNC: { run: syncNow },
+  VOLUME: {
+    run: async (command) => {
+      const payload = readPayload(command);
+      const percent = readNumber(payload, ["volume", "percent", "level"]);
+      if (percent == null) {
+        throw new Error("Lệnh VOLUME thiếu mức âm lượng trong payload");
+      }
+
+      setAppVolume(percent);
+      try {
+        await getPlatform().setSystemVolume(percent);
+      } catch (err) {
+        console.warn("[command] Không chỉnh được âm lượng hệ điều hành:", err);
+      }
+    },
+  },
 };
 
 function ackCommand(
@@ -172,7 +189,7 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
   const deviceId = creds?.deviceId;
   if (!deviceId) {
     console.error("[commands] Chưa có deviceId");
-    return () => {};
+    return () => { };
   }
 
   const period = intervalMs ?? getRuntimeConfig().commandPollIntervalSec * 1000;
