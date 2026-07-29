@@ -19,6 +19,7 @@ function needsFallback(url: string): boolean {
     !url ||
     url.includes("10.0.2.2") ||
     url.includes("appassets://") ||
+    url.includes("appassets.androidplatform.net") ||
     url.includes("localhost") ||
     url.includes("127.0.0.1")
   );
