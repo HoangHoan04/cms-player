@@ -142,7 +142,7 @@ export async function pollPairingStatus(
   pairingCode: string,
 ): Promise<DeviceCredentials | null> {
   const { data } = await apiClient.get(
-    `/player/device/pairing/${pairingCode}/status`,
+    `/player/device/pairing/status/${pairingCode}`,
   );
 
   const res = data.data || data;

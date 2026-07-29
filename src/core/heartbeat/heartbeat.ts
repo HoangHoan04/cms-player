@@ -12,7 +12,7 @@ export function startHeartbeatLoop(intervalMs?: number): () => void {
   const deviceId = creds?.deviceId;
   if (!deviceId) {
     console.error("[heartbeat] Chưa có deviceId");
-    return () => {};
+    return () => { };
   }
 
   const period = intervalMs ?? getRuntimeConfig().heartbeatIntervalSec * 1000;
@@ -22,7 +22,7 @@ export function startHeartbeatLoop(intervalMs?: number): () => void {
       const profile = await collectDeviceProfile(getCurrentLayoutInfo());
 
       await postReliable(
-        `/player/device/${deviceId}/heartbeat`,
+        `/player/device/heartbeat/${deviceId}`,
         {
           appVersion: getPlatform().getAppVersion(),
           networkType: navigator.onLine ? "WIFI" : undefined,

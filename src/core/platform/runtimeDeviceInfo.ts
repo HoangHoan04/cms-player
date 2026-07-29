@@ -181,8 +181,7 @@ function formatPseudoMacFromDeviceId(deviceId: string): string {
   return hex.match(/.{2}/g)?.join(":") || hex;
 }
 
-function inferScreenType(width: number, height: number, isMobile: boolean): string {
-  if (isMobile) return "MOBILE";
+function inferScreenType(width: number, height: number): string {
   const maxSide = Math.max(width, height);
   if (maxSide >= 1920) return "DIGITAL_SIGNAGE";
   if (maxSide >= 1280) return "DISPLAY";
@@ -196,8 +195,7 @@ function buildScreenName(
   height?: number,
 ): string {
   const deviceLabel = [brand, model].filter(Boolean).join(" ");
-  const resolution =
-    width && height ? `${width}x${height}` : undefined;
+  const resolution = width && height ? `${width}x${height}` : undefined;
 
   if (deviceLabel && resolution) return `${deviceLabel} (${resolution})`;
   if (deviceLabel) return deviceLabel;
@@ -222,7 +220,6 @@ export interface DeviceProfilePayload {
   model?: string;
   timezone?: string;
   screenType?: string;
-  isMobile?: boolean;
   customId?: string;
   currentLayoutId?: string;
   currentLayoutName?: string;
@@ -237,14 +234,9 @@ export async function collectDeviceProfile(
 ): Promise<DeviceProfilePayload> {
   const screenWidth = window.screen.width * (window.devicePixelRatio || 1);
   const screenHeight = window.screen.height * (window.devicePixelRatio || 1);
-  const orientation =
-    screenWidth >= screenHeight ? "LANDSCAPE" : "PORTRAIT";
+  const orientation = screenWidth >= screenHeight ? "LANDSCAPE" : "PORTRAIT";
 
   const ua = navigator.userAgent;
-  const isMobile =
-    /Mobi|Android/i.test(ua) &&
-    Math.min(window.screen.width, window.screen.height) < 768;
-
   const platform = getPlatform();
   const [nativeInfo, metrics, clientHints] = await Promise.all([
     platform.getDeviceInfo(),
@@ -258,8 +250,7 @@ export async function collectDeviceProfile(
   const manufacturer =
     nativeInfo?.manufacturer || parsedUa.manufacturer || clientHints.brand;
   const brand = nativeInfo?.brand || parsedUa.brand || clientHints.brand;
-  const model =
-    nativeInfo?.model || parsedUa.model || clientHints.model;
+  const model = nativeInfo?.model || parsedUa.model || clientHints.model;
   const osVersion =
     nativeInfo?.osVersion || parsedUa.osVersion || clientHints.osVersion;
   const osSdk = nativeInfo?.osSdk || parsedUa.osSdk;
@@ -285,8 +276,7 @@ export async function collectDeviceProfile(
     brand,
     model,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    screenType: inferScreenType(screenWidth, screenHeight, isMobile),
-    isMobile,
+    screenType: inferScreenType(screenWidth, screenHeight),
     customId: deviceId,
     currentLayoutId: layoutInfo?.id,
     currentLayoutName: layoutInfo?.name,

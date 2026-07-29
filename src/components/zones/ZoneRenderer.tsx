@@ -1,3 +1,4 @@
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Layout, ResolvedPlaylistItem } from "../../types/domain";
 import { ZonePlayer } from "./ZonePlayer";
 
@@ -8,6 +9,22 @@ interface ZoneRendererProps {
 }
 
 export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
+  const [windowSize, setWindowSize] = useState({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
+
+  useEffect(() => {
+    function handleResize() {
+      setWindowSize({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    }
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   const itemsByZone = new Map<string, ResolvedPlaylistItem[]>();
   for (const item of items) {
     const list = itemsByZone.get(item.zoneId) ?? [];
@@ -20,9 +37,28 @@ export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
 
   const zones = Array.isArray(layout.zonesJson) ? layout.zonesJson : [];
 
+  // Determine layout target dimensions
+  const layoutW = layout.width || (layout.orientation === "PORTRAIT" ? 1080 : 1920);
+  const layoutH = layout.height || (layout.orientation === "PORTRAIT" ? 1920 : 1080);
+
+  // Calculate scaling factor to fit layout in viewport while maintaining aspect ratio
+  const scale = Math.min(windowSize.width / layoutW, windowSize.height / layoutH);
+
+  const containerStyle: CSSProperties = {
+    position: "absolute",
+    left: "50%",
+    top: "50%",
+    width: `${layoutW}px`,
+    height: `${layoutH}px`,
+    transform: `translate(-50%, -50%) scale(${scale})`,
+    transformOrigin: "center center",
+    overflow: "hidden",
+    backgroundColor: "#000",
+  };
+
   return (
     <div
-      className="zone-renderer"
+      className="player-viewport"
       style={{
         position: "relative",
         width: "100vw",
@@ -31,31 +67,33 @@ export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
         backgroundColor: "#000",
       }}
     >
-      {zones.map((zone) => {
-        const zoneItems = itemsByZone.get(zone.id) ?? [];
+      <div className="zone-renderer" style={containerStyle}>
+        {zones.map((zone) => {
+          const zoneItems = itemsByZone.get(zone.id) ?? [];
 
-        if (zoneItems.length === 0) {
-          console.warn(
-            `[ZoneRenderer] Zone "${zone.id}" không có nội dung nào được gán`,
+          if (zoneItems.length === 0) {
+            console.warn(
+              `[ZoneRenderer] Zone "${zone.id}" không có nội dung nào được gán`,
+            );
+          }
+
+          return (
+            <div
+              key={zone.id}
+              style={{
+                position: "absolute",
+                left: `${zone.x}%`,
+                top: `${zone.y}%`,
+                width: `${zone.width}%`,
+                height: `${zone.height}%`,
+                overflow: "hidden",
+              }}
+            >
+              <ZonePlayer items={zoneItems} playlistId={playlistId} />
+            </div>
           );
-        }
-
-        return (
-          <div
-            key={zone.id}
-            style={{
-              position: "absolute",
-              left: `${zone.x}%`,
-              top: `${zone.y}%`,
-              width: `${zone.width}%`,
-              height: `${zone.height}%`,
-              overflow: "hidden",
-            }}
-          >
-            <ZonePlayer items={zoneItems} playlistId={playlistId} />
-          </div>
-        );
-      })}
+        })}
+      </div>
     </div>
   );
 }
