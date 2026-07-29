@@ -21,6 +21,7 @@ export default defineConfig({
     cssTarget: "chrome70",
   },
   server: {
+    host: true, // bắt buộc — cho phép nghe trên mọi network interface, không chỉ localhost
     port: 3010,
     strictPort: true,
     open: true,

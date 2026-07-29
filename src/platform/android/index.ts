@@ -13,6 +13,17 @@ function emptyToUndefined(value?: string): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+// Helper kiểm tra URL có cần fallback không
+function needsFallback(url: string): boolean {
+  return (
+    !url ||
+    url.includes("10.0.2.2") ||
+    url.includes("appassets://") ||
+    url.includes("localhost") ||
+    url.includes("127.0.0.1")
+  );
+}
+
 export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
   return {
     kind: "android",
@@ -54,12 +65,48 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
     },
 
     async lookupMedia(media: MediaRef): Promise<CachedMedia | null> {
-      const raw = await invokeNative(bridge, "lookupMedia", media, 30_000);
-      return parseJsonSafely<CachedMedia | null>(raw, null);
+      try {
+        const raw = await invokeNative(bridge, "lookupMedia", media, 30_000);
+        const result = parseJsonSafely<CachedMedia | null>(raw, null);
+
+        // KIỂM TRA URL CACHE CÓ HỢP LỆ KHÔNG
+        if (result && result.url) {
+          if (needsFallback(result.url)) {
+            console.warn(
+              `[AndroidPlatform] Cache URL không hợp lệ: ${result.url}, bỏ qua cache`,
+            );
+            // Xóa cache hỏng
+            await this.clearMediaCache();
+            return null;
+          }
+        }
+
+        return result;
+      } catch (error) {
+        console.error("[AndroidPlatform] lookupMedia error:", error);
+        return null;
+      }
     },
 
     downloadMedia(media: MediaRef): Promise<string> {
-      return invokeNative(bridge, "downloadMedia", media);
+      return invokeNative(bridge, "downloadMedia", media)
+        .then((url: string) => {
+          // KIỂM TRA URL TRẢ VỀ CÓ HỢP LỆ KHÔNG
+          if (needsFallback(url)) {
+            console.error(
+              `[AndroidPlatform] downloadMedia trả về URL không hợp lệ: ${url}`,
+            );
+            // Nếu URL không hợp lệ, throw error để fallback sang fileUrl gốc
+            throw new Error(`Download media returned invalid URL: ${url}`);
+          }
+          return url;
+        })
+        .catch((error) => {
+          console.error("[AndroidPlatform] downloadMedia error:", error);
+          // Nếu download thất bại, trả về fileUrl gốc để fallback
+          // @ts-ignore - media.fileUrl exists in MediaRef but not in type
+          return media.url || media.fileUrl || "";
+        });
     },
 
     async clearMediaCache(): Promise<void> {

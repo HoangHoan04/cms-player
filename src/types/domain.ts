@@ -34,8 +34,13 @@ export interface Layout {
 export interface Media {
   id: string;
   fileUrl: string;
+  cloudinaryUrl?: string; // Thêm field này
   fileType: EFileType;
   checksum: string;
+  // Có thể thêm các field khác nếu cần
+  fileName?: string;
+  mimeType?: string;
+  size?: number;
 }
 
 export interface PlaylistItem {

@@ -1,7 +1,7 @@
 import { getPlatform } from "../../platform";
+import { EOrientation, EOsType, EScreenType } from "../../types/enums";
 import { randomUUID } from "../util/randomId";
 import { detectOsTypeFromUserAgent } from "./osType";
-import { EOrientation, EOsType, EScreenType } from "../../types/enums";
 
 const DEVICE_ID_KEY = "signage_device_id";
 
@@ -235,7 +235,10 @@ export async function collectDeviceProfile(
 ): Promise<DeviceProfilePayload> {
   const screenWidth = window.screen.width * (window.devicePixelRatio || 1);
   const screenHeight = window.screen.height * (window.devicePixelRatio || 1);
-  const orientation = screenWidth >= screenHeight ? EOrientation.LANDSCAPE : EOrientation.PORTRAIT;
+  const orientation =
+    screenWidth >= screenHeight
+      ? EOrientation.LANDSCAPE
+      : EOrientation.PORTRAIT;
 
   const ua = navigator.userAgent;
   const platform = getPlatform();

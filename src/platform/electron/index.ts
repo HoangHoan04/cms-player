@@ -36,6 +36,17 @@ declare global {
   }
 }
 
+// Helper kiểm tra URL có cần fallback không
+function needsFallback(url: string): boolean {
+  return (
+    !url ||
+    url.includes("10.0.2.2") ||
+    url.includes("appassets://") ||
+    url.includes("localhost") ||
+    url.includes("127.0.0.1")
+  );
+}
+
 export function createElectronPlatform(
   bridge: CmsNativeBridge,
 ): NativePlatform {
@@ -52,8 +63,45 @@ export function createElectronPlatform(
     },
 
     getMetrics: () => bridge.getMetrics(),
-    lookupMedia: (media) => bridge.lookupMedia(media),
-    downloadMedia: (media) => bridge.downloadMedia(media),
+
+    lookupMedia: async (media) => {
+      try {
+        const result = await bridge.lookupMedia(media);
+        // KIỂM TRA URL CACHE
+        if (result && result.url && needsFallback(result.url)) {
+          console.warn(
+            `[ElectronPlatform] Cache URL không hợp lệ: ${result.url}, bỏ qua cache`,
+          );
+          await bridge.clearMediaCache();
+          return null;
+        }
+        return result;
+      } catch (error) {
+        console.error("[ElectronPlatform] lookupMedia error:", error);
+        return null;
+      }
+    },
+
+    downloadMedia: (media) => {
+      return bridge
+        .downloadMedia(media)
+        .then((url: string) => {
+          // KIỂM TRA URL TRẢ VỀ
+          if (needsFallback(url)) {
+            console.error(
+              `[ElectronPlatform] downloadMedia trả về URL không hợp lệ: ${url}`,
+            );
+            throw new Error(`Download media returned invalid URL: ${url}`);
+          }
+          return url;
+        })
+        .catch((error) => {
+          console.error("[ElectronPlatform] downloadMedia error:", error);
+          // Fallback: trả về URL gốc
+          return media.url || "";
+        });
+    },
+
     clearMediaCache: () => bridge.clearMediaCache(),
     screenshot: () => bridge.screenshot(),
     reboot: () => bridge.reboot(),

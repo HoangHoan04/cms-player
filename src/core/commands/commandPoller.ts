@@ -189,7 +189,7 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
   const deviceId = creds?.deviceId;
   if (!deviceId) {
     console.error("[commands] Chưa có deviceId");
-    return () => { };
+    return () => {};
   }
 
   const period = intervalMs ?? getRuntimeConfig().commandPollIntervalSec * 1000;
@@ -205,7 +205,10 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
         await executeCommand(command);
       }
     } catch (err) {
-      console.error("[commands] Poll thất bại:", formatApiError(err, "command-poll"));
+      console.error(
+        "[commands] Poll thất bại:",
+        formatApiError(err, "command-poll"),
+      );
     }
   };
 

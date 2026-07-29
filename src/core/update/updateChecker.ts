@@ -81,7 +81,7 @@ async function checkAndApply(): Promise<void> {
 }
 
 export function startUpdateCheckLoop(intervalMs?: number): () => void {
-  if (getPlatform().kind === "web") return () => { };
+  if (getPlatform().kind === "web") return () => {};
 
   const period =
     intervalMs ?? getRuntimeConfig().updateCheckIntervalHours * 60 * 60 * 1000;

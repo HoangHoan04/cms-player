@@ -13,7 +13,7 @@ export function startHeartbeatLoop(intervalMs?: number): () => void {
   const deviceId = creds?.deviceId;
   if (!deviceId) {
     console.error("[heartbeat] Chưa có deviceId");
-    return () => { };
+    return () => {};
   }
 
   const period = intervalMs ?? getRuntimeConfig().heartbeatIntervalSec * 1000;
@@ -32,7 +32,10 @@ export function startHeartbeatLoop(intervalMs?: number): () => void {
         { dedupeKey: "heartbeat", maxAgeMs: HEARTBEAT_MAX_AGE_MS },
       );
     } catch (err) {
-      console.error("[heartbeat] Gửi heartbeat thất bại:", formatApiError(err, "heartbeat"));
+      console.error(
+        "[heartbeat] Gửi heartbeat thất bại:",
+        formatApiError(err, "heartbeat"),
+      );
     }
   };
 

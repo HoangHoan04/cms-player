@@ -27,8 +27,9 @@ function applyToElement(element: HTMLMediaElement) {
 }
 
 function applyToAll(root: ParentNode = document) {
-  Array.from(root.querySelectorAll<HTMLMediaElement>("video, audio"))
-    .forEach(applyToElement);
+  Array.from(root.querySelectorAll<HTMLMediaElement>("video, audio")).forEach(
+    applyToElement,
+  );
 }
 
 export function getAppVolume(): number {
