@@ -58,6 +58,14 @@ export function SettingsScreen({
   if (!unlocked) {
     return (
       <div style={styles.backdrop}>
+        <style>{`
+          button:focus, input:focus, [tabindex="0"]:focus {
+            outline: 3px solid #4f8cff !important;
+            outline-offset: 2px !important;
+            background-color: rgba(79, 140, 255, 0.15) !important;
+            box-shadow: 0 0 12px rgba(79, 140, 255, 0.4) !important;
+          }
+        `}</style>
         <div style={styles.panel}>
           <h2 style={styles.heading}>Cấu hình thiết bị</h2>
           <p style={styles.hint}>Nhập mã PIN kỹ thuật để tiếp tục</p>
@@ -101,6 +109,14 @@ export function SettingsScreen({
 
   return (
     <div style={styles.backdrop}>
+      <style>{`
+        button:focus, input:focus, [tabindex="0"]:focus {
+          outline: 3px solid #4f8cff !important;
+          outline-offset: 2px !important;
+          background-color: rgba(79, 140, 255, 0.15) !important;
+          box-shadow: 0 0 12px rgba(79, 140, 255, 0.4) !important;
+        }
+      `}</style>
       <div style={styles.panel}>
         <h2 style={styles.heading}>Cấu hình thiết bị</h2>
         <p style={styles.hint}>Quản lý trạng thái và hàng đợi phát</p>
@@ -237,7 +253,7 @@ export function SettingsScreen({
 
               if (content.type === EContentType.NONE) {
                 return (
-                  <div style={styles.queueContainer}>
+                  <div style={styles.queueContainer} tabIndex={0}>
                     <p style={styles.emptyText}>Không có lịch trình phát nào được áp dụng cho thiết bị này.</p>
                   </div>
                 );
@@ -246,7 +262,7 @@ export function SettingsScreen({
               if (content.type === EContentType.EMERGENCY && content.emergency) {
                 const media = content.emergency.media;
                 return (
-                  <div style={styles.queueContainer}>
+                  <div style={styles.queueContainer} tabIndex={0}>
                     <div style={styles.emergencyBanner}>ĐANG PHÁT KHẨN CẤP</div>
                     <div style={styles.queueCard}>
                       <div style={styles.queueCardHeader}>
@@ -281,7 +297,7 @@ export function SettingsScreen({
                 }
 
                 return (
-                  <div style={styles.queueContainer}>
+                  <div style={styles.queueContainer} tabIndex={0}>
                     <h3 style={styles.subHeading}>Playlist: {content.playlist.name || "Không tên"}</h3>
                     {zoneIds.map((zoneId) => {
                       const zoneLabel = (zones.find((z) => z.id === zoneId) as any)?.label || `Vùng ${zoneId}`;
