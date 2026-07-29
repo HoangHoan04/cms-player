@@ -27,7 +27,6 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
         console.error("[resolver] Lỗi parse offline cache:", parseErr);
       }
     }
-    // Ném lỗi với thông báo rõ ràng thay vì "Request failed with status code 401/404"
     throw new Error(formatApiError(err, "resolve-content"));
   }
 }

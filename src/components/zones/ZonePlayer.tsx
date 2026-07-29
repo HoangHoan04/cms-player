@@ -3,6 +3,7 @@ import { requiresMutedAutoplay } from "../../core/playback/volume";
 import { reportProofOfPlay } from "../../core/proof/proofOfPlay";
 import { ensureMediaSynced } from "../../core/sync/mediaSync";
 import type { ResolvedPlaylistItem } from "../../types/domain";
+import { EFileType, EPopStatus } from "../../types/enums";
 
 interface ZonePlayerProps {
   items: ResolvedPlaylistItem[];
@@ -18,6 +19,8 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const itemStartedAt = useRef<Date | null>(null);
 
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
+
   const currentItem = items[currentIndex];
   const isSingleItem = items.length === 1;
   const mediaUrl =
@@ -28,18 +31,25 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
 
     itemStartedAt.current = new Date();
     let cancelled = false;
+    setErrorDetails(null);
 
     ensureMediaSynced(currentItem.media)
       .then((url) => {
         if (!cancelled) setResolved({ itemId: currentItem.id, url });
       })
       .catch((err) => {
-        console.error("[ZonePlayer] Lỗi load media:", err);
-        if (!cancelled) goToNextItem(true);
+        const errorMsg = `Lỗi tải media: ${err instanceof Error ? err.message : String(err)}`;
+        console.error("[ZonePlayer]", errorMsg);
+        if (!cancelled) {
+          setErrorDetails(errorMsg);
+          // Tự động chuyển tiếp sau 5s nếu lỗi để hệ thống không bị treo
+          timerRef.current = setTimeout(() => goToNextItem(true), 5000);
+        }
       });
 
     return () => {
       cancelled = true;
+      if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [currentItem?.id]);
 
@@ -47,7 +57,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     if (!currentItem || !mediaUrl) return;
 
     const type = currentItem.media.fileType;
-    if (type === "VIDEO" || type === "AUDIO" || type === "STREAM") return;
+    if (type === EFileType.VIDEO || type === EFileType.AUDIO || type === EFileType.STREAM) return;
 
     timerRef.current = setTimeout(
       () => goToNextItem(false),
@@ -69,7 +79,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
         currentItem.media.id,
         itemStartedAt.current,
         durationServed,
-        skipped ? "SKIPPED" : "SUCCESS",
+        skipped ? EPopStatus.SKIPPED : EPopStatus.SUCCESS,
         playlistId,
       );
     }
@@ -77,16 +87,38 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   }
 
   if (!currentItem) {
-    return <div className="zone-empty">Không có nội dung</div>;
+    return <div className="zone-empty" style={errorScreenStyle}>Không có nội dung</div>;
+  }
+
+  if (errorDetails) {
+    return (
+      <div className="zone-error" style={errorScreenStyle}>
+        <div style={{ color: "#ff8a8a", fontWeight: "bold", fontSize: 14, marginBottom: 4 }}>
+          Lỗi thiết bị phát
+        </div>
+        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", wordBreak: "break-all", maxWidth: "90%" }}>
+          {errorDetails}
+        </div>
+      </div>
+    );
   }
 
   if (!mediaUrl) {
-    return <div className="zone-loading">Đang tải...</div>;
+    return (
+      <div className="zone-loading" style={errorScreenStyle}>
+        <div style={{ color: "#4f8cff", fontWeight: "bold", fontSize: 14, marginBottom: 4 }}>
+          Đang tải nội dung...
+        </div>
+        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>
+          ID: {currentItem.media.id}
+        </div>
+      </div>
+    );
   }
 
   const type = currentItem.media.fileType;
 
-  if (type === "VIDEO" || type === "STREAM") {
+  if (type === EFileType.VIDEO || type === EFileType.STREAM) {
     return (
       <div style={mediaContainerStyle}>
         <video
@@ -97,14 +129,36 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           loop={isSingleItem}
           playsInline
           onEnded={() => goToNextItem(false)}
-          onError={() => goToNextItem(true)}
+          onError={(e) => {
+            const videoElement = e.currentTarget;
+            let errorMsg = "Lỗi phát video không xác định";
+            if (videoElement.error) {
+              switch (videoElement.error.code) {
+                case 1:
+                  errorMsg = "Lỗi tải video bị gián đoạn (MEDIA_ERR_ABORTED)";
+                  break;
+                case 2:
+                  errorMsg = "Lỗi mạng khi tải video (MEDIA_ERR_NETWORK)";
+                  break;
+                case 3:
+                  errorMsg = "Lỗi giải mã/định dạng video không được hỗ trợ (MEDIA_ERR_DECODE)";
+                  break;
+                case 4:
+                  errorMsg = "Không tìm thấy video hoặc định dạng không hỗ trợ (MEDIA_ERR_SRC_NOT_SUPPORTED)";
+                  break;
+              }
+            }
+            console.error(`[ZonePlayer] Lỗi video (ID: ${currentItem.media.id}):`, errorMsg, "Source URL:", mediaUrl);
+            setErrorDetails(`Video error: ${errorMsg}. URL: ${mediaUrl}`);
+            timerRef.current = setTimeout(() => goToNextItem(true), 5000);
+          }}
           style={mediaFitStyle}
         />
       </div>
     );
   }
 
-  if (type === "AUDIO") {
+  if (type === EFileType.AUDIO) {
     return (
       <div style={audioContainerStyle}>
         <audio
@@ -113,14 +167,18 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           autoPlay
           loop={isSingleItem}
           onEnded={() => goToNextItem(false)}
-          onError={() => goToNextItem(true)}
+          onError={() => {
+            console.error(`[ZonePlayer] Lỗi phát audio (ID: ${currentItem.media.id})`);
+            setErrorDetails(`Audio playback error (ID: ${currentItem.media.id})`);
+            timerRef.current = setTimeout(() => goToNextItem(true), 5000);
+          }}
         />
         <span style={{ color: "#fff" }}>♫ {currentItem.media.id}</span>
       </div>
     );
   }
 
-  if (type === "HTML5") {
+  if (type === EFileType.HTML5) {
     return (
       <iframe
         key={currentItem.id}
@@ -164,4 +222,18 @@ const mediaFitStyle: CSSProperties = {
   width: "100%",
   height: "100%",
   objectFit: "contain",
+};
+
+const errorScreenStyle: CSSProperties = {
+  width: "100%",
+  height: "100%",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  background: "#000",
+  color: "#fff",
+  padding: 16,
+  boxSizing: "border-box",
+  textAlign: "center",
 };

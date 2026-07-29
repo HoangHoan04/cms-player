@@ -3,11 +3,11 @@ import { getPlatform } from "../../platform";
 import type { Media } from "../../types/domain";
 import { postReliable } from "../offline/outbox";
 
-type SyncStatus = "DOWNLOADING" | "SYNCED" | "FAILED";
+import { ESyncStatus } from "../../types/enums";
 
 function reportSyncStatus(
   mediaId: string,
-  status: SyncStatus,
+  status: ESyncStatus,
   extra: { failedReason?: string; localChecksum?: string } = {},
 ): Promise<boolean> {
   return postReliable(
@@ -30,16 +30,16 @@ async function syncMedia(media: Media): Promise<string> {
   const cached = await platform.lookupMedia(ref);
   if (cached?.checksumMatches) return cached.url;
 
-  await reportSyncStatus(media.id, "DOWNLOADING");
+  await reportSyncStatus(media.id, ESyncStatus.DOWNLOADING);
 
   try {
     const url = await platform.downloadMedia(ref);
-    await reportSyncStatus(media.id, "SYNCED", {
+    await reportSyncStatus(media.id, ESyncStatus.SYNCED, {
       localChecksum: media.checksum,
     });
     return url;
   } catch (err) {
-    await reportSyncStatus(media.id, "FAILED", {
+    await reportSyncStatus(media.id, ESyncStatus.FAILED, {
       failedReason: (err as Error).message,
     });
 

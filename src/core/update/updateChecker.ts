@@ -4,6 +4,8 @@ import type { UpdatePayload } from "../../platform";
 import { getPlatform } from "../../platform";
 import { getRuntimeConfig } from "../config/runtimeConfig";
 
+import { EOsType } from "../../types/enums";
+
 const INITIAL_DELAY_MS = 60_000;
 
 interface UpdateCheckResponse {
@@ -18,12 +20,12 @@ interface UpdateCheckResponse {
 
 function osTypeToUpdatePlatform(osType?: string): string | null {
   switch (osType) {
-    case "WINDOWS":
-      return "WINDOWS";
-    case "LINUX":
-      return "LINUX";
-    case "ANDROID":
-      return "ANDROID";
+    case EOsType.WINDOWS:
+      return EOsType.WINDOWS;
+    case EOsType.LINUX:
+      return EOsType.LINUX;
+    case EOsType.ANDROID:
+      return EOsType.ANDROID;
     default:
       return null;
   }
@@ -79,7 +81,7 @@ async function checkAndApply(): Promise<void> {
 }
 
 export function startUpdateCheckLoop(intervalMs?: number): () => void {
-  if (getPlatform().kind === "web") return () => {};
+  if (getPlatform().kind === "web") return () => { };
 
   const period =
     intervalMs ?? getRuntimeConfig().updateCheckIntervalHours * 60 * 60 * 1000;

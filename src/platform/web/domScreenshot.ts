@@ -9,7 +9,7 @@ export async function captureScreenshotFromDom(): Promise<string> {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  document.querySelectorAll("video, img, canvas").forEach((node) => {
+  Array.from(document.querySelectorAll("video, img, canvas")).forEach((node) => {
     const rect = node.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 

@@ -120,6 +120,8 @@ export async function requestPairingCode(): Promise<{
   return payload;
 }
 
+import { EPairingStatus } from "../../types/enums";
+
 export async function pollPairingStatus(
   pairingCode: string,
 ): Promise<DeviceCredentials | null> {
@@ -129,7 +131,7 @@ export async function pollPairingStatus(
 
   const res = data.data || data;
 
-  if (res.status === "USED" && res.credentials?.accessToken) {
+  if (res.status === EPairingStatus.USED && res.credentials?.accessToken) {
     const creds: DeviceCredentials = {
       deviceId: res.deviceId,
       accessToken: res.credentials.accessToken,
@@ -140,7 +142,7 @@ export async function pollPairingStatus(
     return creds;
   }
 
-  if (res.status === "EXPIRED") {
+  if (res.status === EPairingStatus.EXPIRED) {
     throw new Error("Mã pairing đã hết hạn, cần sinh mã mới");
   }
 

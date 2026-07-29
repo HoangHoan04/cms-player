@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ensureMediaSynced } from "../../core/sync/mediaSync";
 import type { ResolvedEmergency } from "../../types/domain";
+import { EFileType } from "../../types/enums";
 
 export function EmergencyScreen({
   emergency,
@@ -41,8 +42,8 @@ export function EmergencyScreen({
 
   const showMedia = mediaUrl && !loading;
   const isVideo =
-    emergency.media?.fileType === "VIDEO" ||
-    emergency.media?.fileType === "STREAM";
+    emergency.media?.fileType === EFileType.VIDEO ||
+    emergency.media?.fileType === EFileType.STREAM;
 
   return (
     <div

@@ -14,6 +14,7 @@ import { clearMediaCache } from "../../core/sync/mediaSync";
 import { getPlatform } from "../../platform";
 
 import type { ResolvedContent } from "../../types/domain";
+import { EContentType, EFileType } from "../../types/enums";
 
 export function SettingsScreen({
   onClose,
@@ -234,7 +235,7 @@ export function SettingsScreen({
                 return <p style={styles.emptyText}>Đang tải thông tin lịch trình phát...</p>;
               }
 
-              if (content.type === "NONE") {
+              if (content.type === EContentType.NONE) {
                 return (
                   <div style={styles.queueContainer}>
                     <p style={styles.emptyText}>Không có lịch trình phát nào được áp dụng cho thiết bị này.</p>
@@ -242,7 +243,7 @@ export function SettingsScreen({
                 );
               }
 
-              if (content.type === "EMERGENCY" && content.emergency) {
+              if (content.type === EContentType.EMERGENCY && content.emergency) {
                 const media = content.emergency.media;
                 return (
                   <div style={styles.queueContainer}>
@@ -261,7 +262,7 @@ export function SettingsScreen({
                 );
               }
 
-              if (content.type === "PLAYLIST" && content.playlist) {
+              if (content.type === EContentType.PLAYLIST && content.playlist) {
                 const items = content.playlist.items || [];
                 const zones = content.layout?.zonesJson || [];
 
@@ -292,9 +293,9 @@ export function SettingsScreen({
                           <div style={styles.queueList}>
                             {zoneItems.map((item, idx) => {
                               const mediaType = item.media?.fileType || "UNKNOWN";
-                              const isVideo = mediaType === "VIDEO" || mediaType === "STREAM";
+                              const isVideo = mediaType === EFileType.VIDEO || mediaType === EFileType.STREAM;
                               const durationText = isVideo
-                                ? "Tự động (Hết video)"
+                                ? "Tự động (Theo thời lượng video)"
                                 : `${item.displayDuration} giây`;
 
                               return (

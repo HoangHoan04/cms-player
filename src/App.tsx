@@ -18,6 +18,7 @@ import { preloadPlaylistMedia } from "./core/sync/mediaSync";
 import { startUpdateCheckLoop } from "./core/update/updateChecker";
 import { isPendingActivationMessage } from "./core/util/formatApiError";
 import type { ResolvedContent } from "./types/domain";
+import { EContentType } from "./types/enums";
 
 const LOGO_URL = `${import.meta.env.BASE_URL}favicon.png`;
 
@@ -59,7 +60,7 @@ function App() {
           setIsPendingApproval(false);
           setContent(resolved);
 
-          if (resolved.type === "PLAYLIST" && resolved.layout) {
+          if (resolved.type === EContentType.PLAYLIST && resolved.layout) {
             setCurrentLayoutInfo({
               id: resolved.layout.id,
               name: resolved.layout.name,
@@ -68,13 +69,13 @@ function App() {
             setCurrentLayoutInfo(null);
           }
 
-          if (resolved.type === "PLAYLIST" && resolved.playlist) {
+          if (resolved.type === EContentType.PLAYLIST && resolved.playlist) {
             await preloadPlaylistMedia(
               resolved.playlist.items.map((item) => item.media),
             );
           }
 
-          if (resolved.type === "EMERGENCY" && resolved.emergency?.media) {
+          if (resolved.type === EContentType.EMERGENCY && resolved.emergency?.media) {
             await preloadPlaylistMedia([resolved.emergency.media]);
           }
         },
@@ -416,11 +417,11 @@ function renderContent(
     );
   }
 
-  if (content.type === "EMERGENCY" && content.emergency) {
+  if (content.type === EContentType.EMERGENCY && content.emergency) {
     return <EmergencyScreen emergency={content.emergency} />;
   }
 
-  if (content.type === "PLAYLIST" && content.playlist && content.layout) {
+  if (content.type === EContentType.PLAYLIST && content.playlist && content.layout) {
     return (
       <ZoneRenderer
         layout={content.layout}
