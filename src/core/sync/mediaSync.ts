@@ -33,7 +33,8 @@ async function syncMedia(media: Media): Promise<string> {
     // NẾU CACHE TRẢ VỀ URL appassets://, KIỂM TRA XEM CÓ PHẢI URL HỢP LỆ KHÔNG
     if (
       cached.url.startsWith("appassets://") ||
-      cached.url.startsWith("http://10.0.2.2")
+      cached.url.startsWith("http://10.0.2.2") ||
+      cached.url.includes("appassets.androidplatform.net")
     ) {
       console.warn(
         `[mediaSync] Cache trả về URL nội bộ không hợp lệ: ${cached.url}, bỏ qua cache`,
@@ -53,7 +54,7 @@ async function syncMedia(media: Media): Promise<string> {
     const url = await platform.downloadMedia(ref);
 
     // KIỂM TRA URL TRẢ VỀ CÓ HỢP LỆ KHÔNG
-    if (url.startsWith("appassets://") || url.startsWith("http://10.0.2.2")) {
+    if (url.startsWith("appassets://") || url.startsWith("http://10.0.2.2") || url.includes("appassets.androidplatform.net")) {
       console.error(
         `[mediaSync] Platform trả về URL nội bộ không hợp lệ: ${url}`,
       );
@@ -108,6 +109,7 @@ export function isValidMediaUrl(url: string): boolean {
     (url.startsWith("http://") || url.startsWith("https://")) &&
     !url.includes("10.0.2.2") &&
     !url.includes("appassets://") &&
+    !url.includes("appassets.androidplatform.net") &&
     !url.includes("localhost")
   );
 }
