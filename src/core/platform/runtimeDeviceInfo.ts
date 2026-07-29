@@ -285,7 +285,6 @@ export async function collectDeviceProfile(
     currentLayoutId: layoutInfo?.id,
     currentLayoutName: layoutInfo?.name,
     osType: (nativeInfo?.osType as EOsType) || detectOsTypeFromUserAgent(),
-    // Chỉ gửi số liệu nào nền tảng đo được thật, tránh bịa số cho dashboard
     cpuUsage: metrics.cpuUsage,
     ramUsage: metrics.ramUsage,
     temperature: metrics.temperature,

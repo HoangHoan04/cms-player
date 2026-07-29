@@ -42,7 +42,6 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
         console.error("[ZonePlayer]", errorMsg);
         if (!cancelled) {
           setErrorDetails(errorMsg);
-          // Tự động chuyển tiếp sau 5s nếu lỗi để hệ thống không bị treo
           timerRef.current = setTimeout(() => goToNextItem(true), 5000);
         }
       });
@@ -57,7 +56,12 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     if (!currentItem || !mediaUrl) return;
 
     const type = currentItem.media.fileType;
-    if (type === EFileType.VIDEO || type === EFileType.AUDIO || type === EFileType.STREAM) return;
+    if (
+      type === EFileType.VIDEO ||
+      type === EFileType.AUDIO ||
+      type === EFileType.STREAM
+    )
+      return;
 
     timerRef.current = setTimeout(
       () => goToNextItem(false),
@@ -87,16 +91,34 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   }
 
   if (!currentItem) {
-    return <div className="zone-empty" style={errorScreenStyle}>Không có nội dung</div>;
+    return (
+      <div className="zone-empty" style={errorScreenStyle}>
+        Không có nội dung
+      </div>
+    );
   }
 
   if (errorDetails) {
     return (
       <div className="zone-error" style={errorScreenStyle}>
-        <div style={{ color: "#ff8a8a", fontWeight: "bold", fontSize: 14, marginBottom: 4 }}>
+        <div
+          style={{
+            color: "#ff8a8a",
+            fontWeight: "bold",
+            fontSize: 14,
+            marginBottom: 4,
+          }}
+        >
           Lỗi thiết bị phát
         </div>
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", wordBreak: "break-all", maxWidth: "90%" }}>
+        <div
+          style={{
+            fontSize: 11,
+            color: "rgba(255,255,255,0.7)",
+            wordBreak: "break-all",
+            maxWidth: "90%",
+          }}
+        >
           {errorDetails}
         </div>
       </div>
@@ -106,7 +128,14 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   if (!mediaUrl) {
     return (
       <div className="zone-loading" style={errorScreenStyle}>
-        <div style={{ color: "#4f8cff", fontWeight: "bold", fontSize: 14, marginBottom: 4 }}>
+        <div
+          style={{
+            color: "#4f8cff",
+            fontWeight: "bold",
+            fontSize: 14,
+            marginBottom: 4,
+          }}
+        >
           Đang tải nội dung...
         </div>
         <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>
@@ -141,14 +170,21 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
                   errorMsg = "Lỗi mạng khi tải video (MEDIA_ERR_NETWORK)";
                   break;
                 case 3:
-                  errorMsg = "Lỗi giải mã/định dạng video không được hỗ trợ (MEDIA_ERR_DECODE)";
+                  errorMsg =
+                    "Lỗi giải mã/định dạng video không được hỗ trợ (MEDIA_ERR_DECODE)";
                   break;
                 case 4:
-                  errorMsg = "Không tìm thấy video hoặc định dạng không hỗ trợ (MEDIA_ERR_SRC_NOT_SUPPORTED)";
+                  errorMsg =
+                    "Không tìm thấy video hoặc định dạng không hỗ trợ (MEDIA_ERR_SRC_NOT_SUPPORTED)";
                   break;
               }
             }
-            console.error(`[ZonePlayer] Lỗi video (ID: ${currentItem.media.id}):`, errorMsg, "Source URL:", mediaUrl);
+            console.error(
+              `[ZonePlayer] Lỗi video (ID: ${currentItem.media.id}):`,
+              errorMsg,
+              "Source URL:",
+              mediaUrl,
+            );
             setErrorDetails(`Video error: ${errorMsg}. URL: ${mediaUrl}`);
             timerRef.current = setTimeout(() => goToNextItem(true), 5000);
           }}
@@ -168,8 +204,12 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           loop={isSingleItem}
           onEnded={() => goToNextItem(false)}
           onError={() => {
-            console.error(`[ZonePlayer] Lỗi phát audio (ID: ${currentItem.media.id})`);
-            setErrorDetails(`Audio playback error (ID: ${currentItem.media.id})`);
+            console.error(
+              `[ZonePlayer] Lỗi phát audio (ID: ${currentItem.media.id})`,
+            );
+            setErrorDetails(
+              `Audio playback error (ID: ${currentItem.media.id})`,
+            );
             timerRef.current = setTimeout(() => goToNextItem(true), 5000);
           }}
         />

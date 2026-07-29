@@ -3,6 +3,7 @@ import {
   ECommandStatus,
   EContentType,
   EFileType,
+  EOrientation,
   ETargetType,
 } from "./enums";
 
@@ -25,7 +26,7 @@ export interface Zone {
 export interface Layout {
   id: string;
   name?: string;
-  orientation: "LANDSCAPE" | "PORTRAIT";
+  orientation: EOrientation;
   width?: number;
   height?: number;
   zonesJson: Zone[];
@@ -34,10 +35,9 @@ export interface Layout {
 export interface Media {
   id: string;
   fileUrl: string;
-  cloudinaryUrl?: string; // Thêm field này
+  cloudinaryUrl?: string;
   fileType: EFileType;
   checksum: string;
-  // Có thể thêm các field khác nếu cần
   fileName?: string;
   mimeType?: string;
   size?: number;
@@ -132,4 +132,14 @@ export interface ResolvedContent {
   layout?: Layout;
   playlist?: ResolvedPlaylist;
   emergency?: ResolvedEmergency;
+  queue?: Array<{
+    id: string;
+    playlistId: string;
+    playlistName: string;
+    priority: number;
+    timeSlotName: string;
+    isActive: boolean;
+    startDate: string;
+    endDate: string;
+  }>;
 }

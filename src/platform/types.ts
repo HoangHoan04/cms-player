@@ -67,6 +67,6 @@ export interface NativePlatform {
   setApiBaseUrl?(url: string): void | Promise<void>;
   saveRuntimeConfig?(payload: {
     apiBaseUrl: string;
-    deviceLabel?: string;
+    deviceName?: string;
   }): Promise<void>;
 }

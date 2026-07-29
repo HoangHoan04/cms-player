@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { apiClient } from "../../api/client";
 import {
   clearStoredCredentials,
   getStoredCredentials,
@@ -13,15 +14,34 @@ import { countPendingOutbox, flushOutbox } from "../../core/offline/outbox";
 import { clearMediaCache } from "../../core/sync/mediaSync";
 import { getPlatform } from "../../platform";
 
-import type { ResolvedContent } from "../../types/domain";
+import type { Media, ResolvedContent } from "../../types/domain";
 import { EContentType, EFileType } from "../../types/enums";
+
+function getMediaDisplayName(media?: Media | null): string {
+  if (!media) return "N/A";
+  if (media.fileName) return media.fileName;
+  if (media.fileUrl) {
+    try {
+      const url = new URL(media.fileUrl);
+      const name = url.pathname.split("/").pop();
+      if (name) return decodeURIComponent(name);
+    } catch {
+      const parts = media.fileUrl.split("/");
+      const name = parts[parts.length - 1];
+      if (name) return decodeURIComponent(name);
+    }
+  }
+  return "Tệp đa phương tiện";
+}
 
 export function SettingsScreen({
   onClose,
   content,
+  onRefresh,
 }: {
   onClose: () => void;
   content: ResolvedContent | null;
+  onRefresh?: () => Promise<void>;
 }) {
   const config = getRuntimeConfig();
   const platform = getPlatform();
@@ -30,11 +50,51 @@ export function SettingsScreen({
   const [pin, setPin] = useState("");
   const [unlocked, setUnlocked] = useState(false);
   const [apiBaseUrl, setApiBaseUrl] = useState(config.apiBaseUrl);
-  const [deviceLabel, setDeviceLabel] = useState(config.deviceLabel ?? "");
+  const [deviceName, setDeviceName] = useState(config.deviceName ?? "");
   const [pendingCount, setPendingCount] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"config" | "queue">("config");
   const [busy, setBusy] = useState(false);
+
+  async function handleMovePlaylist(
+    targetId: string,
+    action: "up" | "down" | "top" | "bottom",
+  ) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiClient.post(`/player/device/playlist-target/${targetId}/move`, {
+        action,
+      });
+      setMessage("Cập nhật thứ tự phát thành công");
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setMessage(`Không thể thay đổi độ ưu tiên: ${(err as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeletePlaylist(targetId: string) {
+    if (
+      !window.confirm(
+        "Bạn có chắc chắn muốn xóa playlist này ra khỏi thiết bị không?",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiClient.delete(`/player/device/playlist-target/${targetId}`);
+      setMessage("Đã xóa playlist thành công");
+      if (onRefresh) await onRefresh();
+    } catch (err) {
+      setMessage(`Không thể xóa: ${(err as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!unlocked) return;
@@ -123,13 +183,17 @@ export function SettingsScreen({
 
         <div style={styles.tabsHeader}>
           <button
-            style={activeTab === "config" ? styles.activeTabButton : styles.tabButton}
+            style={
+              activeTab === "config" ? styles.activeTabButton : styles.tabButton
+            }
             onClick={() => setActiveTab("config")}
           >
             Cấu hình
           </button>
           <button
-            style={activeTab === "queue" ? styles.activeTabButton : styles.tabButton}
+            style={
+              activeTab === "queue" ? styles.activeTabButton : styles.tabButton
+            }
             onClick={() => setActiveTab("queue")}
           >
             Hàng đợi phát
@@ -146,15 +210,9 @@ export function SettingsScreen({
               <dt style={styles.infoKey}>Trạng thái ghép nối</dt>
               <dd style={styles.infoValue}>
                 {credentials?.deviceId
-                  ? `Đã ghép — ${credentials.deviceId}`
+                  ? `Đã ghép nối${config.deviceName ? ` — ${config.deviceName}` : ""}`
                   : "Chưa ghép nối"}
               </dd>
-              {platform.getInstallId?.() ? (
-                <>
-                  <dt style={styles.infoKey}>Mã cài đặt máy</dt>
-                  <dd style={styles.infoValue}>{platform.getInstallId()}</dd>
-                </>
-              ) : null}
               <dt style={styles.infoKey}>Hàng đợi chờ gửi</dt>
               <dd style={styles.infoValue}>{pendingCount} bản ghi</dd>
             </dl>
@@ -168,18 +226,18 @@ export function SettingsScreen({
                 placeholder="https://api.ten-ban.com/api"
               />
               <span style={styles.fieldHint}>
-                Dùng <code>https://</code> (Railway không hỗ trợ http). Có thể nhập
-                thiếu <code>/api</code> — app tự thêm. Đổi server sẽ huỷ ghép nối và
-                hiện mã mới sau khi khởi động lại.
+                Nên dùng <code>https://</code> (một số máy chủ cloud yêu cầu
+                https). Có thể nhập thiếu <code>/api</code> — app tự thêm. Đổi
+                server sẽ huỷ ghép nối và hiện mã mới sau khi khởi động lại.
               </span>
             </label>
 
             <label style={styles.label}>
-              Nhãn thiết bị (ghi chú tại chỗ)
+              Tên thiết bị (ghi chú tại chỗ)
               <input
                 style={styles.input}
-                value={deviceLabel}
-                onChange={(e) => setDeviceLabel(e.target.value)}
+                value={deviceName}
+                onChange={(e) => setDeviceName(e.target.value)}
                 placeholder="Sảnh tầng 1 - màn hình trái"
               />
             </label>
@@ -191,14 +249,14 @@ export function SettingsScreen({
                 onClick={() =>
                   void runAction("Lưu cấu hình", async () => {
                     const previousUrl = getRuntimeConfig().apiBaseUrl;
-                    saveRuntimeConfigOverride({ apiBaseUrl, deviceLabel });
+                    saveRuntimeConfigOverride({ apiBaseUrl, deviceName });
                     const resolvedUrl = getApiBaseUrl();
                     if (!isSameApiBaseUrl(previousUrl, apiBaseUrl)) {
                       clearStoredCredentials();
                     }
                     await getPlatform().saveRuntimeConfig?.({
                       apiBaseUrl: resolvedUrl,
-                      deviceLabel: deviceLabel.trim() || undefined,
+                      deviceName: deviceName.trim() || undefined,
                     });
                     await getPlatform().setApiBaseUrl?.(resolvedUrl);
                     await getPlatform().restartApp();
@@ -216,7 +274,9 @@ export function SettingsScreen({
               <button
                 style={styles.button}
                 disabled={busy}
-                onClick={() => void runAction("Xoá cache media", clearMediaCache)}
+                onClick={() =>
+                  void runAction("Xoá cache media", clearMediaCache)
+                }
               >
                 Xoá cache media
               </button>
@@ -248,30 +308,58 @@ export function SettingsScreen({
           <>
             {(() => {
               if (!content) {
-                return <p style={styles.emptyText}>Đang tải thông tin lịch trình phát...</p>;
+                return (
+                  <p style={styles.emptyText}>
+                    Đang tải thông tin lịch trình phát...
+                  </p>
+                );
               }
 
               if (content.type === EContentType.NONE) {
                 return (
                   <div style={styles.queueContainer} tabIndex={0}>
-                    <p style={styles.emptyText}>Không có lịch trình phát nào được áp dụng cho thiết bị này.</p>
+                    <p style={styles.emptyText}>
+                      Không có lịch trình phát nào được áp dụng cho thiết bị
+                      này.
+                    </p>
                   </div>
                 );
               }
 
-              if (content.type === EContentType.EMERGENCY && content.emergency) {
+              if (
+                content.type === EContentType.EMERGENCY &&
+                content.emergency
+              ) {
                 const media = content.emergency.media;
                 return (
                   <div style={styles.queueContainer} tabIndex={0}>
                     <div style={styles.emergencyBanner}>ĐANG PHÁT KHẨN CẤP</div>
                     <div style={styles.queueCard}>
                       <div style={styles.queueCardHeader}>
-                        <span style={styles.queueMediaId}>{media?.id || "N/A"}</span>
-                        <span style={styles.badgeEmergency}>{media?.fileType || "UNKNOWN"}</span>
+                        <span style={styles.queueMediaId}>
+                          {getMediaDisplayName(media)}
+                        </span>
+                        <span style={styles.badgeEmergency}>
+                          {media?.fileType || "UNKNOWN"}
+                        </span>
                       </div>
                       <div style={styles.queueCardDetail}>
-                        <span>Thời gian bắt đầu: {content.emergency.startsAt ? new Date(content.emergency.startsAt).toLocaleTimeString() : "N/A"}</span>
-                        <span>Hết hạn: {content.emergency.expiresAt ? new Date(content.emergency.expiresAt).toLocaleTimeString() : "N/A"}</span>
+                        <span>
+                          Thời gian bắt đầu:{" "}
+                          {content.emergency.startsAt
+                            ? new Date(
+                                content.emergency.startsAt,
+                              ).toLocaleTimeString()
+                            : "N/A"}
+                        </span>
+                        <span>
+                          Hết hạn:{" "}
+                          {content.emergency.expiresAt
+                            ? new Date(
+                                content.emergency.expiresAt,
+                              ).toLocaleTimeString()
+                            : "N/A"}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -282,7 +370,6 @@ export function SettingsScreen({
                 const items = content.playlist.items || [];
                 const zones = content.layout?.zonesJson || [];
 
-                // Group items by zone
                 const itemsByZone = new Map<string, typeof items>();
                 for (const item of items) {
                   const list = itemsByZone.get(item.zoneId) ?? [];
@@ -293,36 +380,55 @@ export function SettingsScreen({
                 const zoneIds = Array.from(itemsByZone.keys());
 
                 if (zoneIds.length === 0) {
-                  return <p style={styles.emptyText}>Playlist không có vùng hiển thị nào hoạt động.</p>;
+                  return (
+                    <p style={styles.emptyText}>
+                      Playlist không có vùng hiển thị nào hoạt động.
+                    </p>
+                  );
                 }
 
                 return (
                   <div style={styles.queueContainer} tabIndex={0}>
-                    <h3 style={styles.subHeading}>Playlist: {content.playlist.name || "Không tên"}</h3>
+                    <h3 style={styles.subHeading}>
+                      Playlist: {content.playlist.name || "Không tên"}
+                    </h3>
                     {zoneIds.map((zoneId) => {
-                      const zoneLabel = (zones.find((z) => z.id === zoneId) as any)?.label || `Vùng ${zoneId}`;
+                      const zoneLabel =
+                        (zones.find((z) => z.id === zoneId) as any)?.label ||
+                        `Vùng ${zoneId}`;
                       const zoneItems = itemsByZone.get(zoneId) || [];
-                      
+
                       return (
                         <div key={zoneId} style={styles.zoneSection}>
                           <div style={styles.zoneTitle}>{zoneLabel}</div>
                           <div style={styles.queueList}>
                             {zoneItems.map((item, idx) => {
-                              const mediaType = item.media?.fileType || "UNKNOWN";
-                              const isVideo = mediaType === EFileType.VIDEO || mediaType === EFileType.STREAM;
+                              const mediaType =
+                                item.media?.fileType || "UNKNOWN";
+                              const isVideo =
+                                mediaType === EFileType.VIDEO ||
+                                mediaType === EFileType.STREAM;
                               const durationText = isVideo
                                 ? "Tự động (Theo thời lượng video)"
                                 : `${item.displayDuration} giây`;
 
                               return (
                                 <div key={item.id} style={styles.queueItemRow}>
-                                  <div style={styles.queueItemIndex}>{idx + 1}</div>
+                                  <div style={styles.queueItemIndex}>
+                                    {idx + 1}
+                                  </div>
                                   <div style={styles.queueItemMain}>
-                                    <span style={styles.queueItemMediaName}>{item.media?.id}</span>
-                                    <span style={styles.queueItemDuration}>{durationText}</span>
+                                    <span style={styles.queueItemMediaName}>
+                                      {getMediaDisplayName(item.media)}
+                                    </span>
+                                    <span style={styles.queueItemDuration}>
+                                      {durationText}
+                                    </span>
                                   </div>
                                   <div style={styles.queueItemBadgeContainer}>
-                                    <span style={getBadgeStyle(mediaType)}>{mediaType}</span>
+                                    <span style={getBadgeStyle(mediaType)}>
+                                      {mediaType}
+                                    </span>
                                   </div>
                                 </div>
                               );
@@ -331,11 +437,162 @@ export function SettingsScreen({
                         </div>
                       );
                     })}
+
+                    {content.queue && content.queue.length > 0 && (
+                      <div
+                        style={{
+                          marginTop: "30px",
+                          borderTop: "2px solid rgba(255,255,255,0.08)",
+                          paddingTop: "20px",
+                        }}
+                      >
+                        <h4
+                          style={{
+                            ...styles.subHeading,
+                            marginBottom: "12px",
+                            color: "#4f8cff",
+                          }}
+                        >
+                          Danh sách Lịch phát hàng đợi (Theo độ ưu tiên)
+                        </h4>
+                        <div style={styles.queueList}>
+                          {content.queue.map((q, idx) => {
+                            const isFirst = idx === 0;
+                            const isLast = idx === content.queue!.length - 1;
+                            return (
+                              <div
+                                key={q.id}
+                                style={{
+                                  ...styles.queueItemRow,
+                                  opacity: q.isActive ? 1 : 0.6,
+                                  backgroundColor: q.isActive
+                                    ? "rgba(22, 163, 74, 0.1)"
+                                    : "transparent",
+                                  padding: "12px",
+                                  border: q.isActive
+                                    ? "1px solid #16a34a"
+                                    : "1px solid rgba(255,255,255,0.08)",
+                                  borderRadius: "8px",
+                                  marginBottom: "8px",
+                                  display: "flex",
+                                  alignItems: "center",
+                                }}
+                              >
+                                <div style={styles.queueItemIndex}>
+                                  {q.priority}
+                                </div>
+                                <div style={styles.queueItemMain}>
+                                  <span
+                                    style={{
+                                      ...styles.queueItemMediaName,
+                                      fontWeight: "bold",
+                                    }}
+                                  >
+                                    {q.playlistName}
+                                  </span>
+                                  <span
+                                    style={{
+                                      ...styles.queueItemDuration,
+                                      fontSize: "11px",
+                                      color: "rgba(255,255,255,0.5)",
+                                    }}
+                                  >
+                                    Khung giờ: {q.timeSlotName} | Lịch:{" "}
+                                    {new Date(q.startDate).toLocaleDateString(
+                                      "vi-VN",
+                                    )}{" "}
+                                    —{" "}
+                                    {new Date(q.endDate).toLocaleDateString(
+                                      "vi-VN",
+                                    )}
+                                  </span>
+                                </div>
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: "6px",
+                                    alignItems: "center",
+                                    marginLeft: "12px",
+                                  }}
+                                >
+                                  <span
+                                    style={
+                                      q.isActive
+                                        ? styles.badgeActive
+                                        : styles.badgeInactive
+                                    }
+                                  >
+                                    {q.isActive ? "ĐANG PHÁT" : "CHỜ PHÁT"}
+                                  </span>
+                                  <button
+                                    style={styles.actionBtn}
+                                    disabled={isFirst || busy}
+                                    onClick={() =>
+                                      handleMovePlaylist(q.id, "top")
+                                    }
+                                    title="Lên đầu"
+                                  >
+                                    ⏮
+                                  </button>
+                                  <button
+                                    style={styles.actionBtn}
+                                    disabled={isFirst || busy}
+                                    onClick={() =>
+                                      handleMovePlaylist(q.id, "up")
+                                    }
+                                    title="Lên 1 cấp"
+                                  >
+                                    ▲
+                                  </button>
+                                  <button
+                                    style={styles.actionBtn}
+                                    disabled={isLast || busy}
+                                    onClick={() =>
+                                      handleMovePlaylist(q.id, "down")
+                                    }
+                                    title="Xuống 1 cấp"
+                                  >
+                                    ▼
+                                  </button>
+                                  <button
+                                    style={styles.actionBtn}
+                                    disabled={isLast || busy}
+                                    onClick={() =>
+                                      handleMovePlaylist(q.id, "bottom")
+                                    }
+                                    title="Xuống cuối"
+                                  >
+                                    ⏭
+                                  </button>
+                                  <button
+                                    style={{
+                                      ...styles.actionBtn,
+                                      backgroundColor: "#dc2626",
+                                      borderColor: "#dc2626",
+                                      color: "#fff",
+                                    }}
+                                    disabled={busy}
+                                    onClick={() => handleDeletePlaylist(q.id)}
+                                    title="Xoá lịch phát"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               }
 
-              return <p style={styles.emptyText}>Không xác định được trạng thái phát.</p>;
+              return (
+                <p style={styles.emptyText}>
+                  Không xác định được trạng thái phát.
+                </p>
+              );
             })()}
 
             <div style={{ ...styles.row, marginTop: 20 }}>
@@ -354,7 +611,7 @@ export function SettingsScreen({
 
 const styles = {
   backdrop: {
-    position: "fixed",
+    position: "absolute",
     inset: 0,
     zIndex: 9999,
     background: "rgba(6, 8, 12, 0.92)",
@@ -593,6 +850,32 @@ const styles = {
     gap: 4,
     fontSize: 12,
     color: "rgba(255,255,255,0.6)",
+  },
+  badgeActive: {
+    padding: "2px 6px",
+    borderRadius: 4,
+    fontSize: 10,
+    fontWeight: 700,
+    backgroundColor: "#16a34a",
+    color: "#fff",
+  },
+  badgeInactive: {
+    padding: "2px 6px",
+    borderRadius: 4,
+    fontSize: 10,
+    fontWeight: 700,
+    backgroundColor: "#4b5563",
+    color: "#fff",
+  },
+  actionBtn: {
+    padding: "6px 10px",
+    borderRadius: 4,
+    border: "1px solid rgba(255,255,255,0.15)",
+    backgroundColor: "rgba(255,255,255,0.05)",
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "bold",
+    cursor: "pointer",
   },
 } satisfies Record<string, CSSProperties>;
 

@@ -159,9 +159,6 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
   try {
     return await refreshDeviceToken();
   } catch (err) {
-    // Chỉ xóa credentials khi server rõ ràng từ chối (4xx/5xx)
-    // Nếu là lỗi mạng (ERR_NETWORK, timeout) → giữ credentials, ném lỗi ra ngoài
-    // để app hiện màn hình lỗi startup thay vì mất pairing và pair lại từ đầu
     if (axios.isAxiosError(err) && err.response) {
       clearStoredCredentials();
       return null;

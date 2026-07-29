@@ -8,9 +8,15 @@ interface ZoneRendererProps {
   layout: Layout;
   items: ResolvedPlaylistItem[];
   playlistId?: string;
+  children?: React.ReactNode;
 }
 
-export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
+export function ZoneRenderer({
+  layout,
+  items,
+  playlistId,
+  children,
+}: ZoneRendererProps) {
   const [windowSize, setWindowSize] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -39,12 +45,17 @@ export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
 
   const zones = Array.isArray(layout.zonesJson) ? layout.zonesJson : [];
 
-  // Determine layout target dimensions
-  const layoutW = layout.width || (layout.orientation === EOrientation.PORTRAIT ? 1080 : 1920);
-  const layoutH = layout.height || (layout.orientation === EOrientation.PORTRAIT ? 1920 : 1080);
+  const layoutW =
+    layout.width ||
+    (layout.orientation === EOrientation.PORTRAIT ? 1080 : 1920);
+  const layoutH =
+    layout.height ||
+    (layout.orientation === EOrientation.PORTRAIT ? 1920 : 1080);
 
-  // Calculate scaling factor to fit layout in viewport while maintaining aspect ratio
-  const scale = Math.min(windowSize.width / layoutW, windowSize.height / layoutH);
+  const scale = Math.min(
+    windowSize.width / layoutW,
+    windowSize.height / layoutH,
+  );
 
   const containerStyle: CSSProperties = {
     position: "absolute",
@@ -95,6 +106,7 @@ export function ZoneRenderer({ layout, items, playlistId }: ZoneRendererProps) {
             </div>
           );
         })}
+        {children}
       </div>
     </div>
   );

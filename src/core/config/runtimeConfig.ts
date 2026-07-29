@@ -1,6 +1,6 @@
 export interface RuntimeConfig {
   apiBaseUrl: string;
-  deviceLabel?: string;
+  deviceName?: string;
   settingsPin: string;
   heartbeatIntervalSec: number;
   contentPollIntervalSec: number;
@@ -60,8 +60,8 @@ function sanitize(partial: Partial<RuntimeConfig>): Partial<RuntimeConfig> {
   if (typeof partial.apiBaseUrl === "string" && partial.apiBaseUrl.trim()) {
     clean.apiBaseUrl = normalizeBaseUrl(partial.apiBaseUrl);
   }
-  if (typeof partial.deviceLabel === "string") {
-    clean.deviceLabel = partial.deviceLabel.trim() || undefined;
+  if (typeof partial.deviceName === "string") {
+    clean.deviceName = partial.deviceName.trim() || undefined;
   }
   if (typeof partial.settingsPin === "string" && partial.settingsPin.trim()) {
     clean.settingsPin = partial.settingsPin.trim();

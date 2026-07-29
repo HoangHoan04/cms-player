@@ -26,7 +26,7 @@ export interface CmsNativeBridge {
   setApiBaseUrl(url: string): Promise<void>;
   saveRuntimeConfig(payload: {
     apiBaseUrl: string;
-    deviceLabel?: string;
+    deviceName?: string;
   }): Promise<void>;
 }
 
@@ -36,7 +36,6 @@ declare global {
   }
 }
 
-// Helper kiểm tra URL có cần fallback không
 function needsFallback(url: string): boolean {
   return (
     !url ||
@@ -67,7 +66,6 @@ export function createElectronPlatform(
     lookupMedia: async (media) => {
       try {
         const result = await bridge.lookupMedia(media);
-        // KIỂM TRA URL CACHE
         if (result && result.url && needsFallback(result.url)) {
           console.warn(
             `[ElectronPlatform] Cache URL không hợp lệ: ${result.url}, bỏ qua cache`,
@@ -86,7 +84,6 @@ export function createElectronPlatform(
       return bridge
         .downloadMedia(media)
         .then((url: string) => {
-          // KIỂM TRA URL TRẢ VỀ
           if (needsFallback(url)) {
             console.error(
               `[ElectronPlatform] downloadMedia trả về URL không hợp lệ: ${url}`,
@@ -97,7 +94,6 @@ export function createElectronPlatform(
         })
         .catch((error) => {
           console.error("[ElectronPlatform] downloadMedia error:", error);
-          // Fallback: trả về URL gốc
           return media.url || "";
         });
     },
