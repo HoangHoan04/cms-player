@@ -362,11 +362,13 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
+    boxSizing: "border-box",
     fontFamily: "system-ui, -apple-system, sans-serif",
   },
   panel: {
     width: "min(560px, 100%)",
     maxHeight: "100%",
+    boxSizing: "border-box",
     overflowY: "auto",
     background: "#12161f",
     border: "1px solid rgba(255,255,255,0.08)",
@@ -395,6 +397,7 @@ const styles = {
     color: "#fff",
     fontSize: 15,
     outline: "none",
+    boxSizing: "border-box",
   },
   row: { display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" },
   button: {
@@ -406,6 +409,7 @@ const styles = {
     color: "#fff",
     fontSize: 14,
     cursor: "pointer",
+    boxSizing: "border-box",
   },
   primaryButton: {
     flex: "1 1 200px",
@@ -417,6 +421,7 @@ const styles = {
     fontSize: 14,
     fontWeight: 600,
     cursor: "pointer",
+    boxSizing: "border-box",
   },
   dangerButton: {
     flex: "1 1 200px",
@@ -427,6 +432,7 @@ const styles = {
     color: "#ff6b6b",
     fontSize: 14,
     cursor: "pointer",
+    boxSizing: "border-box",
   },
   infoGrid: {
     display: "grid",
