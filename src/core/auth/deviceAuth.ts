@@ -3,6 +3,7 @@ import { apiClient } from "../../api/client";
 import type { DeviceCredentials } from "../../types/domain";
 import { getApiBaseUrl } from "../config/runtimeConfig";
 import { getOsType } from "../platform/osType";
+import { formatApiError } from "../util/formatApiError";
 import { randomUUID } from "../util/randomId";
 
 const STORAGE_KEY = "signage_device_credentials";
@@ -97,26 +98,7 @@ function formatPairingError(err: unknown): string {
     if (err.code === "ERR_NETWORK" || !err.response) {
       return `Không kết nối được server tại ${getApiBaseUrl()}. Kiểm tra địa chỉ API, mạng và HTTPS.`;
     }
-    const body = err.response.data as
-      | { message?: string | string[] }
-      | undefined;
-    const msg = body?.message;
-    const text = Array.isArray(msg)
-      ? msg.join(", ")
-      : typeof msg === "string"
-        ? msg
-        : "";
-
-    if (
-      err.response.status === 404 &&
-      /cannot get/i.test(text) &&
-      getApiBaseUrl().startsWith("http://")
-    ) {
-      return `Server ${getApiBaseUrl()} từ chối HTTP (Railway cần HTTPS). Mở cấu hình Ctrl+Alt+Shift+S và dùng https://...`;
-    }
-
-    if (text) return text;
-    return `Lỗi ${err.response.status}: ${err.message}`;
+    return formatApiError(err, "pairing");
   }
   return (err as Error).message || "Không rõ nguyên nhân";
 }
@@ -174,9 +156,15 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
 
   try {
     return await refreshDeviceToken();
-  } catch {
-    clearStoredCredentials();
-    return null;
+  } catch (err) {
+    // Chỉ xóa credentials khi server rõ ràng từ chối (4xx/5xx)
+    // Nếu là lỗi mạng (ERR_NETWORK, timeout) → giữ credentials, ném lỗi ra ngoài
+    // để app hiện màn hình lỗi startup thay vì mất pairing và pair lại từ đầu
+    if (axios.isAxiosError(err) && err.response) {
+      clearStoredCredentials();
+      return null;
+    }
+    throw err;
   }
 }
 

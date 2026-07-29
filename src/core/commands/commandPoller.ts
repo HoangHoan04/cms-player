@@ -8,6 +8,7 @@ import { postReliable } from "../offline/outbox";
 import { setAppVolume } from "../playback/volume";
 import { clearMediaCache } from "../sync/mediaSync";
 import { checkForUpdate } from "../update/updateChecker";
+import { formatApiError } from "../util/formatApiError";
 import { uploadScreenshot } from "./screenshot";
 
 const DISRUPTIVE_COMMAND_MAX_AGE_MS = 30 * 60_000;
@@ -187,7 +188,7 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
         await executeCommand(command);
       }
     } catch (err) {
-      console.error("[commands] Poll thất bại:", err);
+      console.error("[commands] Poll thất bại:", formatApiError(err, "command-poll"));
     }
   };
 

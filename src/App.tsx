@@ -16,6 +16,7 @@ import { startContentResolverLoop } from "./core/resolver/resolveContent";
 import { useSettingsGate } from "./core/settings/useSettingsGate";
 import { preloadPlaylistMedia } from "./core/sync/mediaSync";
 import { startUpdateCheckLoop } from "./core/update/updateChecker";
+import { isPendingActivationMessage } from "./core/util/formatApiError";
 import type { ResolvedContent } from "./types/domain";
 
 const LOGO_URL = `${import.meta.env.BASE_URL}favicon.png`;
@@ -25,6 +26,7 @@ function App() {
   const [startupError, setStartupError] = useState<string | null>(null);
   const [isBooting, setIsBooting] = useState(true);
   const [contentError, setContentError] = useState<string | null>(null);
+  const [isPendingApproval, setIsPendingApproval] = useState(false);
   const [content, setContent] = useState<ResolvedContent | null>(null);
   const settings = useSettingsGate();
 
@@ -39,6 +41,7 @@ function App() {
       setStartupError(null);
       setContentError(null);
       setIsBooting(true);
+      setIsPendingApproval(false);
 
       await ensureDevicePaired(setPairingCode);
       if (disposed) return;
@@ -51,7 +54,9 @@ function App() {
 
       const resolver = startContentResolverLoop(
         async (resolved) => {
+          // Khi nhận được nội dung hợp lệ: clear pending & error states
           setContentError(null);
+          setIsPendingApproval(false);
           setContent(resolved);
 
           if (resolved.type === "PLAYLIST" && resolved.layout) {
@@ -75,7 +80,15 @@ function App() {
         },
         undefined,
         (err) => {
-          if (!disposed) setContentError(err.message);
+          if (disposed) return;
+          // Phân biệt PENDING_ACTIVATION để hiện màn hình đúng, không hiện "Lỗi"
+          if (isPendingActivationMessage(err.message)) {
+            setIsPendingApproval(true);
+            setContentError(null);
+          } else {
+            setIsPendingApproval(false);
+            setContentError(err.message);
+          }
         },
       );
 
@@ -107,6 +120,7 @@ function App() {
         startupError,
         isBooting,
         contentError,
+        isPendingApproval,
         content,
       )}
       {settingsOverlay}
@@ -119,6 +133,7 @@ function renderContent(
   startupError: string | null,
   isBooting: boolean,
   contentError: string | null,
+  isPendingApproval: boolean,
   content: ResolvedContent | null,
 ) {
   if (pairingCode) {
@@ -288,13 +303,111 @@ function renderContent(
     );
   }
 
+  // Màn hình chờ admin phê duyệt thiết bị
+  if (isPendingApproval) {
+    return (
+      <div
+        className="pending-approval-screen"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100vh",
+          color: "#fff",
+          background: "radial-gradient(circle at center, #1a1a2e 0%, #0f0f1a 100%)",
+          padding: 32,
+          textAlign: "center",
+          fontFamily:
+            'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          gap: 0,
+        }}
+      >
+        {/* Spinner */}
+        <div
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: "50%",
+            border: "3px solid rgba(99, 179, 237, 0.2)",
+            borderTop: "3px solid #63b3ed",
+            marginBottom: 28,
+            animation: "spin 1.2s linear infinite",
+          }}
+        />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+
+        <div
+          style={{
+            fontSize: 22,
+            fontWeight: 700,
+            color: "#e2e8f0",
+            marginBottom: 12,
+          }}
+        >
+          Chờ phê duyệt kích hoạt
+        </div>
+
+        <div
+          style={{
+            fontSize: 15,
+            color: "#94a3b8",
+            maxWidth: 420,
+            lineHeight: 1.7,
+            marginBottom: 32,
+          }}
+        >
+          Thiết bị đã ghép nối thành công và đang chờ quản trị viên phê duyệt.
+          Trang này sẽ tự động tiếp tục khi được duyệt.
+        </div>
+
+        {/* Hướng dẫn cho admin */}
+        <div
+          style={{
+            background: "rgba(99, 179, 237, 0.08)",
+            border: "1px solid rgba(99, 179, 237, 0.25)",
+            borderRadius: 12,
+            padding: "16px 24px",
+            maxWidth: 460,
+            textAlign: "left",
+          }}
+        >
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: "#63b3ed",
+              letterSpacing: "0.8px",
+              textTransform: "uppercase",
+              marginBottom: 10,
+            }}
+          >
+            Hướng dẫn cho quản trị viên
+          </div>
+          <div style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.8 }}>
+            1. Đăng nhập{" "}
+            <span style={{ color: "#fff", fontWeight: 500 }}>CMS Admin</span>
+            <br />
+            2. Vào{" "}
+            <span style={{ color: "#fff", fontWeight: 500 }}>Quản lý thiết bị</span>{" "}
+            →{" "}
+            <span style={{ color: "#fff", fontWeight: 500 }}>Thiết bị chờ duyệt</span>
+            <br />
+            3. Tìm thiết bị vừa kết nối → bấm{" "}
+            <span style={{ color: "#4ade80", fontWeight: 600 }}>Phê duyệt ✓</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!content) {
     return (
       <LoadingScreen
         title="Đang tải nội dung"
         subtitle={
           contentError
-            ? `Lỗi: ${contentError} — đang thử lại...`
+            ? `${contentError} — đang thử lại...`
             : "Đang đồng bộ dữ liệu với hệ thống..."
         }
         accentColor="#4f8cff"
