@@ -20,6 +20,9 @@ export function requiresMutedAutoplay(): boolean {
 }
 
 function applyToElement(element: HTMLMediaElement) {
+  console.log(
+    `[VolumeManager] Thiết lập âm lượng: ${currentVolume}%, muted: ${currentVolume === 0}, element: ${element.tagName}`,
+  );
   element.volume = currentVolume / 100;
   element.muted =
     currentVolume === 0 ||
