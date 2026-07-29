@@ -117,7 +117,7 @@ function ackCommand(
   failedReason?: string,
 ): Promise<boolean> {
   return postReliable(
-    `/player/device/commands/${commandId}/ack`,
+    `/player/device/commands/ack/${commandId}`,
     { status, ...(failedReason ? { failedReason } : {}) },
     { dedupeKey: `ack:${commandId}`, maxAgeMs: 24 * 60 * 60 * 1000 },
   );
@@ -180,7 +180,7 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
     try {
       const { data: response } = await apiClient.get<{
         data?: DeviceCommand[];
-      }>(`/player/device/${deviceId}/commands`);
+      }>(`/player/device/commands/${deviceId}`);
 
       const commands = response.data ?? [];
       for (const command of commands) {

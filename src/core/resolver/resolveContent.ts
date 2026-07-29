@@ -7,10 +7,27 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
   const creds = getStoredCredentials();
   if (!creds?.deviceId) throw new Error("Chưa có deviceId");
 
-  const { data } = await apiClient.get<{ data?: ResolvedContent }>(
-    `/player/device/${creds.deviceId}/resolve-content`,
-  );
-  return (data.data ?? data) as ResolvedContent;
+  const cacheKey = `resolved_content_${creds.deviceId}`;
+
+  try {
+    const { data } = await apiClient.get<{ data?: ResolvedContent }>(
+      `/player/device/resolve-content/${creds.deviceId}`,
+    );
+    const resolved = (data.data ?? data) as ResolvedContent;
+    localStorage.setItem(cacheKey, JSON.stringify(resolved));
+    return resolved;
+  } catch (err) {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      console.warn("[resolver] Lấy dữ liệu từ offline cache do lỗi mạng:", err);
+      try {
+        return JSON.parse(cached) as ResolvedContent;
+      } catch (parseErr) {
+        console.error("[resolver] Lỗi parse offline cache:", parseErr);
+      }
+    }
+    throw err;
+  }
 }
 
 export interface ContentResolverLoop {

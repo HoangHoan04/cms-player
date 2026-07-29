@@ -13,7 +13,15 @@ import { countPendingOutbox, flushOutbox } from "../../core/offline/outbox";
 import { clearMediaCache } from "../../core/sync/mediaSync";
 import { getPlatform } from "../../platform";
 
-export function SettingsScreen({ onClose }: { onClose: () => void }) {
+import type { ResolvedContent } from "../../types/domain";
+
+export function SettingsScreen({
+  onClose,
+  content,
+}: {
+  onClose: () => void;
+  content: ResolvedContent | null;
+}) {
   const config = getRuntimeConfig();
   const platform = getPlatform();
   const credentials = getStoredCredentials();
@@ -24,6 +32,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const [deviceLabel, setDeviceLabel] = useState(config.deviceLabel ?? "");
   const [pendingCount, setPendingCount] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"config" | "queue">("config");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -93,113 +102,232 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
     <div style={styles.backdrop}>
       <div style={styles.panel}>
         <h2 style={styles.heading}>Cấu hình thiết bị</h2>
+        <p style={styles.hint}>Quản lý trạng thái và hàng đợi phát</p>
 
-        <dl style={styles.infoGrid}>
-          <dt style={styles.infoKey}>Nền tảng</dt>
-          <dd style={styles.infoValue}>{platform.kind}</dd>
-          <dt style={styles.infoKey}>Phiên bản app</dt>
-          <dd style={styles.infoValue}>{platform.getAppVersion()}</dd>
-          <dt style={styles.infoKey}>Trạng thái ghép nối</dt>
-          <dd style={styles.infoValue}>
-            {credentials?.deviceId
-              ? `Đã ghép — ${credentials.deviceId}`
-              : "Chưa ghép nối"}
-          </dd>
-          {platform.getInstallId?.() ? (
-            <>
-              <dt style={styles.infoKey}>Mã cài đặt máy</dt>
-              <dd style={styles.infoValue}>{platform.getInstallId()}</dd>
-            </>
-          ) : null}
-          <dt style={styles.infoKey}>Hàng đợi chờ gửi</dt>
-          <dd style={styles.infoValue}>{pendingCount} bản ghi</dd>
-        </dl>
-
-        <label style={styles.label}>
-          Địa chỉ API server
-          <input
-            style={styles.input}
-            value={apiBaseUrl}
-            onChange={(e) => setApiBaseUrl(e.target.value)}
-            placeholder="https://api.ten-ban.com/api"
-          />
-          <span style={styles.fieldHint}>
-            Dùng <code>https://</code> (Railway không hỗ trợ http). Có thể nhập
-            thiếu <code>/api</code> — app tự thêm. Đổi server sẽ huỷ ghép nối và
-            hiện mã mới sau khi khởi động lại.
-          </span>
-        </label>
-
-        <label style={styles.label}>
-          Nhãn thiết bị (ghi chú tại chỗ)
-          <input
-            style={styles.input}
-            value={deviceLabel}
-            onChange={(e) => setDeviceLabel(e.target.value)}
-            placeholder="Sảnh tầng 1 - màn hình trái"
-          />
-        </label>
-
-        <div style={styles.row}>
+        <div style={styles.tabsHeader}>
           <button
-            style={styles.primaryButton}
-            disabled={busy}
-            onClick={() =>
-              void runAction("Lưu cấu hình", async () => {
-                const previousUrl = getRuntimeConfig().apiBaseUrl;
-                saveRuntimeConfigOverride({ apiBaseUrl, deviceLabel });
-                const resolvedUrl = getApiBaseUrl();
-                // Đổi server = thiết bị phải ghép lại, nếu không app giữ token cũ và không hiện mã
-                if (!isSameApiBaseUrl(previousUrl, apiBaseUrl)) {
-                  clearStoredCredentials();
+            style={activeTab === "config" ? styles.activeTabButton : styles.tabButton}
+            onClick={() => setActiveTab("config")}
+          >
+            Cấu hình
+          </button>
+          <button
+            style={activeTab === "queue" ? styles.activeTabButton : styles.tabButton}
+            onClick={() => setActiveTab("queue")}
+          >
+            Hàng đợi phát
+          </button>
+        </div>
+
+        {activeTab === "config" ? (
+          <>
+            <dl style={styles.infoGrid}>
+              <dt style={styles.infoKey}>Nền tảng</dt>
+              <dd style={styles.infoValue}>{platform.kind}</dd>
+              <dt style={styles.infoKey}>Phiên bản app</dt>
+              <dd style={styles.infoValue}>{platform.getAppVersion()}</dd>
+              <dt style={styles.infoKey}>Trạng thái ghép nối</dt>
+              <dd style={styles.infoValue}>
+                {credentials?.deviceId
+                  ? `Đã ghép — ${credentials.deviceId}`
+                  : "Chưa ghép nối"}
+              </dd>
+              {platform.getInstallId?.() ? (
+                <>
+                  <dt style={styles.infoKey}>Mã cài đặt máy</dt>
+                  <dd style={styles.infoValue}>{platform.getInstallId()}</dd>
+                </>
+              ) : null}
+              <dt style={styles.infoKey}>Hàng đợi chờ gửi</dt>
+              <dd style={styles.infoValue}>{pendingCount} bản ghi</dd>
+            </dl>
+
+            <label style={styles.label}>
+              Địa chỉ API server
+              <input
+                style={styles.input}
+                value={apiBaseUrl}
+                onChange={(e) => setApiBaseUrl(e.target.value)}
+                placeholder="https://api.ten-ban.com/api"
+              />
+              <span style={styles.fieldHint}>
+                Dùng <code>https://</code> (Railway không hỗ trợ http). Có thể nhập
+                thiếu <code>/api</code> — app tự thêm. Đổi server sẽ huỷ ghép nối và
+                hiện mã mới sau khi khởi động lại.
+              </span>
+            </label>
+
+            <label style={styles.label}>
+              Nhãn thiết bị (ghi chú tại chỗ)
+              <input
+                style={styles.input}
+                value={deviceLabel}
+                onChange={(e) => setDeviceLabel(e.target.value)}
+                placeholder="Sảnh tầng 1 - màn hình trái"
+              />
+            </label>
+
+            <div style={styles.row}>
+              <button
+                style={styles.primaryButton}
+                disabled={busy}
+                onClick={() =>
+                  void runAction("Lưu cấu hình", async () => {
+                    const previousUrl = getRuntimeConfig().apiBaseUrl;
+                    saveRuntimeConfigOverride({ apiBaseUrl, deviceLabel });
+                    const resolvedUrl = getApiBaseUrl();
+                    if (!isSameApiBaseUrl(previousUrl, apiBaseUrl)) {
+                      clearStoredCredentials();
+                    }
+                    await getPlatform().saveRuntimeConfig?.({
+                      apiBaseUrl: resolvedUrl,
+                      deviceLabel: deviceLabel.trim() || undefined,
+                    });
+                    await getPlatform().setApiBaseUrl?.(resolvedUrl);
+                    await getPlatform().restartApp();
+                  })
                 }
-                await getPlatform().saveRuntimeConfig?.({
-                  apiBaseUrl: resolvedUrl,
-                  deviceLabel: deviceLabel.trim() || undefined,
-                });
-                await getPlatform().setApiBaseUrl?.(resolvedUrl);
-                await getPlatform().restartApp();
-              })
-            }
-          >
-            Lưu và khởi động lại
-          </button>
-          <button style={styles.button} disabled={busy} onClick={onClose}>
-            Đóng
-          </button>
-        </div>
+              >
+                Lưu và khởi động lại
+              </button>
+              <button style={styles.button} disabled={busy} onClick={onClose}>
+                Đóng
+              </button>
+            </div>
 
-        <div style={styles.row}>
-          <button
-            style={styles.button}
-            disabled={busy}
-            onClick={() => void runAction("Xoá cache media", clearMediaCache)}
-          >
-            Xoá cache media
-          </button>
-          <button
-            style={styles.button}
-            disabled={busy}
-            onClick={() => void runAction("Gửi lại hàng đợi", flushOutbox)}
-          >
-            Gửi lại hàng đợi
-          </button>
-        </div>
+            <div style={styles.row}>
+              <button
+                style={styles.button}
+                disabled={busy}
+                onClick={() => void runAction("Xoá cache media", clearMediaCache)}
+              >
+                Xoá cache media
+              </button>
+              <button
+                style={styles.button}
+                disabled={busy}
+                onClick={() => void runAction("Gửi lại hàng đợi", flushOutbox)}
+              >
+                Gửi lại hàng đợi
+              </button>
+            </div>
 
-        <div style={styles.row}>
-          <button
-            style={styles.dangerButton}
-            disabled={busy}
-            onClick={() =>
-              void runAction("Huỷ ghép nối", async () => {
-                clearStoredCredentials();
-                await getPlatform().restartApp();
-              })
-            }
-          >
-            Huỷ ghép nối thiết bị
-          </button>
-        </div>
+            <div style={styles.row}>
+              <button
+                style={styles.dangerButton}
+                disabled={busy}
+                onClick={() =>
+                  void runAction("Huỷ ghép nối", async () => {
+                    clearStoredCredentials();
+                    await getPlatform().restartApp();
+                  })
+                }
+              >
+                Huỷ ghép nối thiết bị
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {(() => {
+              if (!content) {
+                return <p style={styles.emptyText}>Đang tải thông tin lịch trình phát...</p>;
+              }
+
+              if (content.type === "NONE") {
+                return (
+                  <div style={styles.queueContainer}>
+                    <p style={styles.emptyText}>Không có lịch trình phát nào được áp dụng cho thiết bị này.</p>
+                  </div>
+                );
+              }
+
+              if (content.type === "EMERGENCY" && content.emergency) {
+                const media = content.emergency.media;
+                return (
+                  <div style={styles.queueContainer}>
+                    <div style={styles.emergencyBanner}>ĐANG PHÁT KHẨN CẤP</div>
+                    <div style={styles.queueCard}>
+                      <div style={styles.queueCardHeader}>
+                        <span style={styles.queueMediaId}>{media?.id || "N/A"}</span>
+                        <span style={styles.badgeEmergency}>{media?.fileType || "UNKNOWN"}</span>
+                      </div>
+                      <div style={styles.queueCardDetail}>
+                        <span>Thời gian bắt đầu: {content.emergency.startsAt ? new Date(content.emergency.startsAt).toLocaleTimeString() : "N/A"}</span>
+                        <span>Hết hạn: {content.emergency.expiresAt ? new Date(content.emergency.expiresAt).toLocaleTimeString() : "N/A"}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (content.type === "PLAYLIST" && content.playlist) {
+                const items = content.playlist.items || [];
+                const zones = content.layout?.zonesJson || [];
+
+                // Group items by zone
+                const itemsByZone = new Map<string, typeof items>();
+                for (const item of items) {
+                  const list = itemsByZone.get(item.zoneId) ?? [];
+                  list.push(item);
+                  itemsByZone.set(item.zoneId, list);
+                }
+
+                const zoneIds = Array.from(itemsByZone.keys());
+
+                if (zoneIds.length === 0) {
+                  return <p style={styles.emptyText}>Playlist không có vùng hiển thị nào hoạt động.</p>;
+                }
+
+                return (
+                  <div style={styles.queueContainer}>
+                    <h3 style={styles.subHeading}>Playlist: {content.playlist.name || "Không tên"}</h3>
+                    {zoneIds.map((zoneId) => {
+                      const zoneLabel = (zones.find((z) => z.id === zoneId) as any)?.label || `Vùng ${zoneId}`;
+                      const zoneItems = itemsByZone.get(zoneId) || [];
+                      
+                      return (
+                        <div key={zoneId} style={styles.zoneSection}>
+                          <div style={styles.zoneTitle}>{zoneLabel}</div>
+                          <div style={styles.queueList}>
+                            {zoneItems.map((item, idx) => {
+                              const mediaType = item.media?.fileType || "UNKNOWN";
+                              const isVideo = mediaType === "VIDEO" || mediaType === "STREAM";
+                              const durationText = isVideo
+                                ? "Tự động (Hết video)"
+                                : `${item.displayDuration} giây`;
+
+                              return (
+                                <div key={item.id} style={styles.queueItemRow}>
+                                  <div style={styles.queueItemIndex}>{idx + 1}</div>
+                                  <div style={styles.queueItemMain}>
+                                    <span style={styles.queueItemMediaName}>{item.media?.id}</span>
+                                    <span style={styles.queueItemDuration}>{durationText}</span>
+                                  </div>
+                                  <div style={styles.queueItemBadgeContainer}>
+                                    <span style={getBadgeStyle(mediaType)}>{mediaType}</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              }
+
+              return <p style={styles.emptyText}>Không xác định được trạng thái phát.</p>;
+            })()}
+
+            <div style={{ ...styles.row, marginTop: 20 }}>
+              <button style={styles.button} onClick={onClose}>
+                Đóng
+              </button>
+            </div>
+          </>
+        )}
 
         {message ? <p style={styles.hint}>{message}</p> : null}
       </div>
@@ -299,4 +427,167 @@ const styles = {
     color: "rgba(255,255,255,0.4)",
     lineHeight: 1.4,
   },
+  tabsHeader: {
+    display: "flex",
+    gap: 8,
+    borderBottom: "1px solid rgba(255,255,255,0.08)",
+    marginBottom: 20,
+    paddingBottom: 2,
+  },
+  tabButton: {
+    padding: "8px 16px",
+    background: "transparent",
+    border: "none",
+    color: "rgba(255,255,255,0.5)",
+    fontSize: 15,
+    fontWeight: 600,
+    cursor: "pointer",
+    borderBottom: "2px solid transparent",
+  },
+  activeTabButton: {
+    padding: "8px 16px",
+    background: "transparent",
+    border: "none",
+    color: "#4f8cff",
+    fontSize: 15,
+    fontWeight: 600,
+    cursor: "pointer",
+    borderBottom: "2px solid #4f8cff",
+  },
+  queueContainer: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+    maxHeight: "380px",
+    overflowY: "auto",
+    paddingRight: 6,
+  },
+  emptyText: {
+    color: "rgba(255,255,255,0.4)",
+    fontSize: 14,
+    textAlign: "center",
+    margin: "24px 0",
+  },
+  subHeading: {
+    fontSize: 15,
+    fontWeight: 600,
+    color: "#e4e4e7",
+    margin: "0 0 4px 0",
+  },
+  zoneSection: {
+    backgroundColor: "rgba(255,255,255,0.02)",
+    border: "1px solid rgba(255,255,255,0.04)",
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+  },
+  zoneTitle: {
+    fontSize: 13,
+    fontWeight: 700,
+    color: "#a1a1aa",
+    marginBottom: 8,
+    borderBottom: "1px solid rgba(255,255,255,0.04)",
+    paddingBottom: 4,
+  },
+  queueList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 6,
+  },
+  queueItemRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "6px 8px",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.01)",
+    border: "1px solid rgba(255,255,255,0.02)",
+  },
+  queueItemIndex: {
+    fontSize: 12,
+    fontWeight: 600,
+    color: "rgba(255,255,255,0.3)",
+    width: 16,
+    textAlign: "center",
+  },
+  queueItemMain: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+  },
+  queueItemMediaName: {
+    fontSize: 13,
+    fontWeight: 500,
+    color: "#ffffff",
+    wordBreak: "break-all",
+  },
+  queueItemDuration: {
+    fontSize: 11,
+    color: "rgba(255,255,255,0.4)",
+  },
+  queueItemBadgeContainer: {
+    display: "flex",
+    alignItems: "center",
+  },
+  emergencyBanner: {
+    backgroundColor: "#b00020",
+    color: "#fff",
+    padding: "6px 12px",
+    borderRadius: 6,
+    fontSize: 12,
+    fontWeight: 700,
+    textAlign: "center",
+    letterSpacing: 1,
+  },
+  queueCard: {
+    backgroundColor: "rgba(176,0,32,0.1)",
+    border: "1px solid rgba(176,0,32,0.2)",
+    borderRadius: 8,
+    padding: 12,
+  },
+  queueCardHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  queueMediaId: {
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  badgeEmergency: {
+    padding: "2px 6px",
+    borderRadius: 4,
+    fontSize: 10,
+    fontWeight: 700,
+    backgroundColor: "#b00020",
+    color: "#fff",
+  },
+  queueCardDetail: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    fontSize: 12,
+    color: "rgba(255,255,255,0.6)",
+  },
 } satisfies Record<string, CSSProperties>;
+
+function getBadgeStyle(type: string): CSSProperties {
+  let bg = "#555";
+  if (type === "VIDEO") bg = "#e0a800";
+  else if (type === "IMAGE") bg = "#28a745";
+  else if (type === "AUDIO") bg = "#17a2b8";
+  else if (type === "STREAM") bg = "#fd7e14";
+  else if (type === "HTML5") bg = "#6f42c1";
+
+  return {
+    padding: "4px 8px",
+    borderRadius: 6,
+    fontSize: 11,
+    fontWeight: "bold",
+    color: "#fff",
+    backgroundColor: bg,
+    textTransform: "uppercase",
+  };
+}

@@ -97,7 +97,7 @@ function App() {
   }, []);
 
   const settingsOverlay = settings.isOpen ? (
-    <SettingsScreen onClose={settings.close} />
+    <SettingsScreen onClose={settings.close} content={content} />
   ) : null;
 
   return (
