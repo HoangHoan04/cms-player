@@ -6,7 +6,8 @@ import { formatApiError } from "../util/formatApiError";
 
 export async function resolveCurrentContent(): Promise<ResolvedContent> {
   const creds = getStoredCredentials();
-  if (!creds?.deviceId) throw new Error("Chưa có deviceId — cần ghép nối thiết bị");
+  if (!creds?.deviceId)
+    throw new Error("Chưa có deviceId — cần ghép nối thiết bị");
 
   const cacheKey = `resolved_content_${creds.deviceId}`;
 
