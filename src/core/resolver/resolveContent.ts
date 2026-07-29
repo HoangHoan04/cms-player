@@ -2,10 +2,11 @@ import { apiClient } from "../../api/client";
 import type { ResolvedContent } from "../../types/domain";
 import { getStoredCredentials } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
+import { formatApiError } from "../util/formatApiError";
 
 export async function resolveCurrentContent(): Promise<ResolvedContent> {
   const creds = getStoredCredentials();
-  if (!creds?.deviceId) throw new Error("Chưa có deviceId");
+  if (!creds?.deviceId) throw new Error("Chưa có deviceId — cần ghép nối thiết bị");
 
   const cacheKey = `resolved_content_${creds.deviceId}`;
 
@@ -26,7 +27,8 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
         console.error("[resolver] Lỗi parse offline cache:", parseErr);
       }
     }
-    throw err;
+    // Ném lỗi với thông báo rõ ràng thay vì "Request failed with status code 401/404"
+    throw new Error(formatApiError(err, "resolve-content"));
   }
 }
 

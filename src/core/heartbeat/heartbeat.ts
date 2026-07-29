@@ -4,6 +4,7 @@ import { getRuntimeConfig } from "../config/runtimeConfig";
 import { getCurrentLayoutInfo } from "../content/currentLayout";
 import { postReliable } from "../offline/outbox";
 import { collectDeviceProfile } from "../platform/runtimeDeviceInfo";
+import { formatApiError } from "../util/formatApiError";
 
 const HEARTBEAT_MAX_AGE_MS = 5 * 60_000;
 
@@ -31,7 +32,7 @@ export function startHeartbeatLoop(intervalMs?: number): () => void {
         { dedupeKey: "heartbeat", maxAgeMs: HEARTBEAT_MAX_AGE_MS },
       );
     } catch (err) {
-      console.error("[heartbeat] Gửi heartbeat thất bại:", err);
+      console.error("[heartbeat] Gửi heartbeat thất bại:", formatApiError(err, "heartbeat"));
     }
   };
 
