@@ -13,7 +13,6 @@ function emptyToUndefined(value?: string): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-// Helper kiểm tra URL có cần fallback không
 function needsFallback(url: string): boolean {
   return (
     !url ||
@@ -70,13 +69,11 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
         const raw = await invokeNative(bridge, "lookupMedia", media, 30_000);
         const result = parseJsonSafely<CachedMedia | null>(raw, null);
 
-        // KIỂM TRA URL CACHE CÓ HỢP LỆ KHÔNG
         if (result && result.url) {
           if (needsFallback(result.url)) {
             console.warn(
               `[AndroidPlatform] Cache URL không hợp lệ: ${result.url}, bỏ qua cache`,
             );
-            // Xóa cache hỏng
             await this.clearMediaCache();
             return null;
           }
@@ -92,19 +89,16 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
     downloadMedia(media: MediaRef): Promise<string> {
       return invokeNative(bridge, "downloadMedia", media)
         .then((url: string) => {
-          // KIỂM TRA URL TRẢ VỀ CÓ HỢP LỆ KHÔNG
           if (needsFallback(url)) {
             console.error(
               `[AndroidPlatform] downloadMedia trả về URL không hợp lệ: ${url}`,
             );
-            // Nếu URL không hợp lệ, throw error để fallback sang fileUrl gốc
             throw new Error(`Download media returned invalid URL: ${url}`);
           }
           return url;
         })
         .catch((error) => {
           console.error("[AndroidPlatform] downloadMedia error:", error);
-          // Nếu download thất bại, trả về fileUrl gốc để fallback
           // @ts-ignore - media.fileUrl exists in MediaRef but not in type
           return media.url || media.fileUrl || "";
         });

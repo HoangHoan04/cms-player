@@ -27,10 +27,8 @@ async function syncMedia(media: Media): Promise<string> {
   const platform = getPlatform();
   const ref = toMediaRef(media);
 
-  // Kiểm tra cache
   const cached = await platform.lookupMedia(ref);
   if (cached?.checksumMatches) {
-    // NẾU CACHE TRẢ VỀ URL appassets://, KIỂM TRA XEM CÓ PHẢI URL HỢP LỆ KHÔNG
     if (
       cached.url.startsWith("appassets://") ||
       cached.url.startsWith("http://10.0.2.2") ||
@@ -39,9 +37,7 @@ async function syncMedia(media: Media): Promise<string> {
       console.warn(
         `[mediaSync] Cache trả về URL nội bộ không hợp lệ: ${cached.url}, bỏ qua cache`,
       );
-      // Xóa cache hỏng
       await platform.clearMediaCache();
-      // Tiếp tục download lại
     } else {
       return cached.url;
     }
@@ -50,15 +46,15 @@ async function syncMedia(media: Media): Promise<string> {
   await reportSyncStatus(media.id, ESyncStatus.DOWNLOADING);
 
   try {
-    // DOWNLOAD VÀ CACHE MEDIA
     const url = await platform.downloadMedia(ref);
-
-    // KIỂM TRA URL TRẢ VỀ CÓ HỢP LỆ KHÔNG
-    if (url.startsWith("appassets://") || url.startsWith("http://10.0.2.2") || url.includes("appassets.androidplatform.net")) {
+    if (
+      url.startsWith("appassets://") ||
+      url.startsWith("http://10.0.2.2") ||
+      url.includes("appassets.androidplatform.net")
+    ) {
       console.error(
         `[mediaSync] Platform trả về URL nội bộ không hợp lệ: ${url}`,
       );
-      // Fallback: dùng fileUrl gốc từ API
       console.warn(
         `[mediaSync] Fallback to original fileUrl: ${media.fileUrl}`,
       );
@@ -74,7 +70,6 @@ async function syncMedia(media: Media): Promise<string> {
       failedReason: (err as Error).message,
     });
 
-    // FALLBACK: DÙNG URL GỐC TỪ API
     console.warn(
       `[mediaSync] Download failed, using original fileUrl: ${media.fileUrl}`,
     );
@@ -92,7 +87,6 @@ export function ensureMediaSynced(media: Media): Promise<string> {
 }
 
 export async function preloadPlaylistMedia(mediaList: Media[]): Promise<void> {
-  // Preload tất cả media
   await Promise.allSettled(mediaList.map((media) => ensureMediaSynced(media)));
 }
 
@@ -101,10 +95,8 @@ export async function clearMediaCache(): Promise<void> {
   await getPlatform().clearMediaCache();
 }
 
-// Helper kiểm tra URL hợp lệ
 export function isValidMediaUrl(url: string): boolean {
   if (!url) return false;
-  // URL hợp lệ: bắt đầu với http:// hoặc https:// và không phải localhost/android
   return (
     (url.startsWith("http://") || url.startsWith("https://")) &&
     !url.includes("10.0.2.2") &&
@@ -114,8 +106,6 @@ export function isValidMediaUrl(url: string): boolean {
   );
 }
 
-// Helper lấy URL tốt nhất
 export function getBestMediaUrl(media: Media): string {
-  // Luôn ưu tiên fileUrl từ API
   return media.fileUrl || "";
 }
