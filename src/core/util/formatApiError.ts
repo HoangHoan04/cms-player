@@ -1,5 +1,23 @@
 import axios from "axios";
+import { DevicePendingActivationError } from "../auth/deviceAuth";
 import { getApiBaseUrl } from "../config/runtimeConfig";
+
+/** Các error code cố định mà API trả về trong `response.data.errorCode`. */
+export const API_ERROR_CODES = {
+  DEVICE_PENDING_ACTIVATION: "DEVICE_PENDING_ACTIVATION",
+} as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
+
+/**
+ * Đọc `errorCode` từ response body của AxiosError.
+ * Server phải trả về field `errorCode` trong JSON body.
+ */
+export function extractApiErrorCode(err: unknown): string | null {
+  if (!axios.isAxiosError(err)) return null;
+  const body = err.response?.data as Record<string, unknown> | undefined;
+  if (typeof body?.errorCode === "string") return body.errorCode;
+  return null;
+}
 
 export function formatApiError(err: unknown, context?: string): string {
   const prefix = context ? `[${context}] ` : "";
@@ -21,6 +39,7 @@ export function formatApiError(err: unknown, context?: string): string {
 
   const status = err.response.status;
   const url = err.config?.url ?? "";
+  const errorCode = extractApiErrorCode(err);
 
   const body = err.response.data as
     | { message?: string | string[]; error?: string }
@@ -33,10 +52,8 @@ export function formatApiError(err: unknown, context?: string): string {
       : (body?.error ?? "");
 
   if (status === 401) {
-    if (
-      serverMsg.includes("PENDING_ACTIVATION") ||
-      serverMsg.includes("chưa được kích hoạt")
-    ) {
+    // Map theo errorCode trước — không phụ thuộc vào nội dung message
+    if (errorCode === API_ERROR_CODES.DEVICE_PENDING_ACTIVATION) {
       return `${prefix}Thiết bị chưa được admin kích hoạt. Đăng nhập CMS Admin → Thiết bị → Phê duyệt.`;
     }
     if (serverMsg.includes("hết hạn") || serverMsg.includes("expired")) {
@@ -73,11 +90,25 @@ export function formatApiError(err: unknown, context?: string): string {
   return `${prefix}Lỗi ${status} tại ${url}`;
 }
 
+/**
+ * Kiểm tra lỗi có phải do thiết bị chưa được kích hoạt không.
+ * - AxiosError: kiểm tra errorCode `DEVICE_PENDING_ACTIVATION` từ response body.
+ * - DevicePendingActivationError: typed error từ waitForPairingCompletion.
+ */
+export function isPendingActivationError(err: unknown): boolean {
+  // Case 1: typed error từ waitForPairingCompletion (token consumed, không có AxiosError)
+  if (err instanceof DevicePendingActivationError) return true;
+  // Case 2: AxiosError — check errorCode chính xác từ response body
+  if (axios.isAxiosError(err)) {
+    return extractApiErrorCode(err) === API_ERROR_CODES.DEVICE_PENDING_ACTIVATION;
+  }
+  return false;
+}
+
+/**
+ * @deprecated Dùng `isPendingActivationError(err)` nhận error object thay thế.
+ * Hàm này chỉ được giữ lại để không break code cũ — sẽ xóa trong lần refactor tiếp theo.
+ */
 export function isPendingActivationMessage(message: string): boolean {
-  return (
-    message.includes("chưa được admin kích hoạt") ||
-    message.includes("chưa được kích hoạt") ||
-    message.includes("PENDING_ACTIVATION") ||
-    message.includes("chờ duyệt kích hoạt")
-  );
+  return message.includes("chờ admin kích hoạt");
 }

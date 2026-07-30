@@ -18,7 +18,7 @@ import { startContentResolverLoop } from "./core/resolver/resolveContent";
 import { useSettingsGate } from "./core/settings/useSettingsGate";
 import { preloadPlaylistMedia } from "./core/sync/mediaSync";
 import { startUpdateCheckLoop } from "./core/update/updateChecker";
-import { isPendingActivationMessage } from "./core/util/formatApiError";
+import { isPendingActivationError } from "./core/util/formatApiError";
 import type { ResolvedContent } from "./types/domain";
 import { EContentType } from "./types/enums";
 
@@ -95,7 +95,7 @@ function App() {
         undefined,
         (err) => {
           if (disposed) return;
-          if (isPendingActivationMessage(err.message)) {
+          if (isPendingActivationError(err)) {
             setIsPendingApproval(true);
             setContentError(null);
           } else {
@@ -115,6 +115,10 @@ function App() {
         const errMsg = err?.message || "";
         if (errMsg.includes("hết hạn")) {
           setPairingExpired(true);
+        } else if (isPendingActivationError(err)) {
+          // Thiết bị đã được kết nối nhưng chờ admin kích hoạt
+          setPairingInfo(null);
+          setIsPendingApproval(true);
         } else {
           setPairingInfo(null);
           setStartupError(errMsg);

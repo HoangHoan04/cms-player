@@ -2,7 +2,19 @@ import { apiClient } from "../../api/client";
 import type { ResolvedContent } from "../../types/domain";
 import { getStoredCredentials } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
-import { formatApiError } from "../util/formatApiError";
+import { extractApiErrorCode, formatApiError } from "../util/formatApiError";
+
+/**
+ * Error gữ lại errorCode từ server — dùng để map logic mà không phụ thuộc vào nội dung message.
+ */
+export class ApiError extends Error {
+  readonly errorCode: string | null;
+  constructor(message: string, errorCode: string | null = null) {
+    super(message);
+    this.name = "ApiError";
+    this.errorCode = errorCode;
+  }
+}
 
 export async function resolveCurrentContent(): Promise<ResolvedContent> {
   const creds = getStoredCredentials();
@@ -28,7 +40,7 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
         console.error("[resolver] Lỗi parse offline cache:", parseErr);
       }
     }
-    throw new Error(formatApiError(err, "resolve-content"));
+    throw new ApiError(formatApiError(err, "resolve-content"), extractApiErrorCode(err));
   }
 }
 
@@ -64,7 +76,7 @@ export function startContentResolverLoop(
       }
     } catch (err) {
       console.error("[resolver] Lỗi resolve nội dung:", err);
-      onError?.(err instanceof Error ? err : new Error(String(err)));
+      onError?.(err instanceof Error ? err : new ApiError(String(err)));
     } finally {
       running = false;
     }
