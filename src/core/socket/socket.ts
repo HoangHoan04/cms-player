@@ -4,13 +4,18 @@ import { getRuntimeConfig } from "../config/runtimeConfig";
 
 let socket: Socket | null = null;
 let newCommandCallback: (() => void) | null = null;
+let directCommandCallback: ((command: any) => Promise<void>) | null = null;
 
 function getSocketUrl(apiBaseUrl: string): string {
   return apiBaseUrl.replace(/\/api\/?$/i, "");
 }
 
-export function initDeviceSocket(onNewCommand: () => void) {
+export function initDeviceSocket(
+  onNewCommand: () => void,
+  onDirectCommand: (command: any) => Promise<void>
+) {
   newCommandCallback = onNewCommand;
+  directCommandCallback = onDirectCommand;
   
   if (socket) {
     socket.disconnect();
@@ -52,8 +57,12 @@ export function initDeviceSocket(onNewCommand: () => void) {
   });
 
   socket.on("device:newCommand", (data) => {
-    console.log("[DeviceSocket] Nhận tín hiệu có lệnh mới:", data);
-    if (newCommandCallback) {
+    console.log("[DeviceSocket] Nhận tín hiệu có lệnh mới từ socket:", data);
+    if (data && data.commandType) {
+      if (directCommandCallback) {
+        void directCommandCallback(data);
+      }
+    } else if (newCommandCallback) {
       newCommandCallback();
     }
   });

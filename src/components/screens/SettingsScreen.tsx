@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, useRef, type CSSProperties } from "react";
 import { apiClient } from "../../api/client";
 import {
   clearStoredCredentials,
@@ -55,6 +55,29 @@ export function SettingsScreen({
   const [message, setMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"config" | "queue">("config");
   const [busy, setBusy] = useState(false);
+
+  const pinInputRef = useRef<HTMLInputElement>(null);
+  const apiInputRef = useRef<HTMLInputElement>(null);
+
+  // Auto focus PIN input on mount/lock
+  useEffect(() => {
+    if (!unlocked) {
+      const timer = setTimeout(() => {
+        pinInputRef.current?.focus();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [unlocked]);
+
+  // Auto focus API input on unlock
+  useEffect(() => {
+    if (unlocked && activeTab === "config") {
+      const timer = setTimeout(() => {
+        apiInputRef.current?.focus();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [unlocked, activeTab]);
 
   async function handleMovePlaylist(
     targetId: string,
@@ -131,6 +154,7 @@ export function SettingsScreen({
           <p style={styles.hint}>Nhập mã PIN kỹ thuật để tiếp tục</p>
 
           <input
+            ref={pinInputRef}
             style={styles.input}
             type="password"
             inputMode="numeric"
@@ -170,6 +194,14 @@ export function SettingsScreen({
   return (
     <div style={styles.backdrop}>
       <style>{`
+        @keyframes slide-in-right {
+          from {
+            transform: translateX(100%);
+          }
+          to {
+            transform: translateX(0);
+          }
+        }
         button:focus, input:focus, [tabindex="0"]:focus {
           outline: 3px solid #4f8cff !important;
           outline-offset: 2px !important;
@@ -220,10 +252,12 @@ export function SettingsScreen({
             <label style={styles.label}>
               Địa chỉ API server
               <input
+                ref={apiInputRef}
                 style={styles.input}
                 value={apiBaseUrl}
                 onChange={(e) => setApiBaseUrl(e.target.value)}
                 placeholder="https://api.ten-ban.com/api"
+                autoFocus
               />
               <span style={styles.fieldHint}>
                 Nên dùng <code>https://</code> (một số máy chủ cloud yêu cầu
@@ -287,9 +321,6 @@ export function SettingsScreen({
               >
                 Gửi lại hàng đợi
               </button>
-            </div>
-
-            <div style={styles.row}>
               <button
                 style={styles.dangerButton}
                 disabled={busy}
@@ -305,7 +336,7 @@ export function SettingsScreen({
             </div>
           </>
         ) : (
-          <>
+          <div style={styles.queueContainer}>
             {(() => {
               if (!content) {
                 return (
@@ -317,12 +348,16 @@ export function SettingsScreen({
 
               if (content.type === EContentType.NONE) {
                 return (
-                  <div style={styles.queueContainer} tabIndex={0}>
+                  <>
                     <p style={styles.emptyText}>
-                      Không có lịch trình phát nào được áp dụng cho thiết bị
-                      này.
+                      Không có lịch trình phát nào được áp dụng cho thiết bị này.
                     </p>
-                  </div>
+                    <div style={{ ...styles.row, marginTop: 20 }}>
+                      <button style={styles.button} onClick={onClose}>
+                        Đóng
+                      </button>
+                    </div>
+                  </>
                 );
               }
 
@@ -332,7 +367,7 @@ export function SettingsScreen({
               ) {
                 const media = content.emergency.media;
                 return (
-                  <div style={styles.queueContainer} tabIndex={0}>
+                  <>
                     <div style={styles.emergencyBanner}>ĐANG PHÁT KHẨN CẤP</div>
                     <div style={styles.queueCard}>
                       <div style={styles.queueCardHeader}>
@@ -362,7 +397,12 @@ export function SettingsScreen({
                         </span>
                       </div>
                     </div>
-                  </div>
+                    <div style={{ ...styles.row, marginTop: 20 }}>
+                      <button style={styles.button} onClick={onClose}>
+                        Đóng
+                      </button>
+                    </div>
+                  </>
                 );
               }
 
@@ -381,14 +421,21 @@ export function SettingsScreen({
 
                 if (zoneIds.length === 0) {
                   return (
-                    <p style={styles.emptyText}>
-                      Playlist không có vùng hiển thị nào hoạt động.
-                    </p>
+                    <>
+                      <p style={styles.emptyText}>
+                        Playlist không có vùng hiển thị nào hoạt động.
+                      </p>
+                      <div style={{ ...styles.row, marginTop: 20 }}>
+                        <button style={styles.button} onClick={onClose}>
+                          Đóng
+                        </button>
+                      </div>
+                    </>
                   );
                 }
 
                 return (
-                  <div style={styles.queueContainer} tabIndex={0}>
+                  <>
                     <h3 style={styles.subHeading}>
                       Playlist: {content.playlist.name || "Không tên"}
                     </h3>
@@ -584,23 +631,30 @@ export function SettingsScreen({
                         </div>
                       </div>
                     )}
-                  </div>
+
+                    <div style={{ ...styles.row, marginTop: 20 }}>
+                      <button style={styles.button} onClick={onClose}>
+                        Đóng
+                      </button>
+                    </div>
+                  </>
                 );
               }
 
               return (
-                <p style={styles.emptyText}>
-                  Không xác định được trạng thái phát.
-                </p>
+                <>
+                  <p style={styles.emptyText}>
+                    Không xác định được trạng thái phát.
+                  </p>
+                  <div style={{ ...styles.row, marginTop: 20 }}>
+                    <button style={styles.button} onClick={onClose}>
+                      Đóng
+                    </button>
+                  </div>
+                </>
               );
             })()}
-
-            <div style={{ ...styles.row, marginTop: 20 }}>
-              <button style={styles.button} onClick={onClose}>
-                Đóng
-              </button>
-            </div>
-          </>
+          </div>
         )}
 
         {message ? <p style={styles.hint}>{message}</p> : null}
@@ -611,99 +665,117 @@ export function SettingsScreen({
 
 const styles = {
   backdrop: {
-    position: "absolute",
+    position: "fixed",
     inset: 0,
     zIndex: 9999,
-    background: "rgba(6, 8, 12, 0.92)",
+    background: "rgba(6, 8, 12, 0.4)",
     display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    alignItems: "stretch",
+    justifyContent: "flex-end",
     boxSizing: "border-box",
     fontFamily: "system-ui, -apple-system, sans-serif",
   },
   panel: {
-    width: "min(560px, 100%)",
-    maxHeight: "100%",
+    width: "clamp(300px, 42vw, 560px)",
+    height: "100%",
     boxSizing: "border-box",
-    overflowY: "auto",
     background: "#12161f",
-    border: "1px solid rgba(255,255,255,0.08)",
-    borderRadius: 16,
-    padding: 28,
+    borderLeft: "1px solid rgba(255,255,255,0.08)",
+    borderTopLeftRadius: "clamp(12px, 2vmin, 24px)",
+    borderBottomLeftRadius: "clamp(12px, 2vmin, 24px)",
+    padding: "clamp(16px, 3.5vmin, 28px)",
     color: "#fff",
-    boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
+    boxShadow: "-10px 0 40px rgba(0,0,0,0.5)",
+    overflowY: "auto",
+    animation: "slide-in-right 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards",
   },
-  heading: { margin: "0 0 4px", fontSize: 22, fontWeight: 600 },
-  hint: { margin: "8px 0 16px", color: "rgba(255,255,255,0.5)", fontSize: 14 },
-  error: { margin: "12px 0 0", color: "#ff6b6b", fontSize: 14 },
+  heading: { 
+    margin: "0 0 8px", 
+    fontSize: "clamp(18px, 3.5vmin, 26px)", 
+    fontWeight: 600 
+  },
+  hint: { 
+    margin: "4px 0 16px", 
+    color: "rgba(255,255,255,0.5)", 
+    fontSize: "clamp(11px, 2.2vmin, 15px)" 
+  },
+  error: { 
+    margin: "12px 0 0", 
+    color: "#ff6b6b", 
+    fontSize: "clamp(11px, 2.2vmin, 15px)" 
+  },
   label: {
     display: "block",
     margin: "0 0 16px",
-    fontSize: 13,
+    fontSize: "clamp(11px, 2vmin, 14px)",
     color: "rgba(255,255,255,0.6)",
   },
   input: {
     display: "block",
     width: "100%",
     marginTop: 6,
-    padding: "12px 14px",
-    borderRadius: 10,
+    padding: "clamp(8px, 1.8vmin, 14px) clamp(10px, 2.2vmin, 18px)",
+    borderRadius: "clamp(6px, 1.2vmin, 10px)",
     border: "1px solid rgba(255,255,255,0.12)",
     background: "#0b0e14",
     color: "#fff",
-    fontSize: 15,
+    fontSize: "clamp(12px, 2.2vmin, 16px)",
     outline: "none",
     boxSizing: "border-box",
   },
-  row: { display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" },
+  row: { 
+    display: "flex", 
+    gap: "clamp(6px, 1.5vmin, 14px)", 
+    marginBottom: 12, 
+    flexWrap: "wrap" 
+  },
   button: {
-    flex: "1 1 160px",
-    padding: "12px 16px",
-    borderRadius: 10,
+    flex: "1 1 120px",
+    padding: "clamp(8px, 1.8vmin, 14px) clamp(12px, 2.2vmin, 20px)",
+    borderRadius: "clamp(6px, 1.2vmin, 10px)",
     border: "1px solid rgba(255,255,255,0.14)",
     background: "transparent",
     color: "#fff",
-    fontSize: 14,
+    fontSize: "clamp(11px, 2.1vmin, 15px)",
     cursor: "pointer",
     boxSizing: "border-box",
   },
   primaryButton: {
-    flex: "1 1 200px",
-    padding: "12px 16px",
-    borderRadius: 10,
+    flex: "1 1 160px",
+    padding: "clamp(8px, 1.8vmin, 14px) clamp(12px, 2.2vmin, 20px)",
+    borderRadius: "clamp(6px, 1.2vmin, 10px)",
     border: "none",
     background: "#4f8cff",
     color: "#fff",
-    fontSize: 14,
+    fontSize: "clamp(11px, 2.1vmin, 15px)",
     fontWeight: 600,
     cursor: "pointer",
     boxSizing: "border-box",
   },
   dangerButton: {
-    flex: "1 1 200px",
-    padding: "12px 16px",
-    borderRadius: 10,
+    flex: "1 1 160px",
+    padding: "clamp(8px, 1.8vmin, 14px) clamp(12px, 2.2vmin, 20px)",
+    borderRadius: "clamp(6px, 1.2vmin, 10px)",
     border: "1px solid rgba(255,107,107,0.4)",
     background: "transparent",
     color: "#ff6b6b",
-    fontSize: 14,
+    fontSize: "clamp(11px, 2.1vmin, 15px)",
     cursor: "pointer",
     boxSizing: "border-box",
   },
   infoGrid: {
     display: "grid",
     gridTemplateColumns: "auto 1fr",
-    gap: "6px 16px",
+    gap: "clamp(4px, 1vmin, 10px) clamp(12px, 2.2vmin, 24px)",
     margin: "0 0 20px",
-    fontSize: 13,
+    fontSize: "clamp(11px, 2vmin, 14px)",
   },
   infoKey: { color: "rgba(255,255,255,0.45)" },
   infoValue: { margin: 0, color: "#fff", wordBreak: "break-all" },
   fieldHint: {
     display: "block",
     marginTop: 6,
-    fontSize: 12,
+    fontSize: "clamp(10px, 1.8vmin, 13px)",
     color: "rgba(255,255,255,0.4)",
     lineHeight: 1.4,
   },
@@ -715,21 +787,21 @@ const styles = {
     paddingBottom: 2,
   },
   tabButton: {
-    padding: "8px 16px",
+    padding: "clamp(6px, 1.5vmin, 12px) clamp(10px, 2.2vmin, 20px)",
     background: "transparent",
     border: "none",
     color: "rgba(255,255,255,0.5)",
-    fontSize: 15,
+    fontSize: "clamp(12px, 2.2vmin, 16px)",
     fontWeight: 600,
     cursor: "pointer",
     borderBottom: "2px solid transparent",
   },
   activeTabButton: {
-    padding: "8px 16px",
+    padding: "clamp(6px, 1.5vmin, 12px) clamp(10px, 2.2vmin, 20px)",
     background: "transparent",
     border: "none",
     color: "#4f8cff",
-    fontSize: 15,
+    fontSize: "clamp(12px, 2.2vmin, 16px)",
     fontWeight: 600,
     cursor: "pointer",
     borderBottom: "2px solid #4f8cff",
@@ -738,18 +810,18 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     gap: 16,
-    maxHeight: "380px",
-    overflowY: "auto",
+    maxHeight: "none",
+    overflowY: "visible",
     paddingRight: 6,
   },
   emptyText: {
     color: "rgba(255,255,255,0.4)",
-    fontSize: 14,
+    fontSize: "clamp(11px, 2vmin, 15px)",
     textAlign: "center",
     margin: "24px 0",
   },
   subHeading: {
-    fontSize: 15,
+    fontSize: "clamp(12px, 2.2vmin, 16px)",
     fontWeight: 600,
     color: "#e4e4e7",
     margin: "0 0 4px 0",
@@ -757,12 +829,12 @@ const styles = {
   zoneSection: {
     backgroundColor: "rgba(255,255,255,0.02)",
     border: "1px solid rgba(255,255,255,0.04)",
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: "clamp(6px, 1.2vmin, 10px)",
+    padding: "clamp(8px, 1.8vmin, 14px)",
     marginBottom: 12,
   },
   zoneTitle: {
-    fontSize: 13,
+    fontSize: "clamp(11px, 2vmin, 14px)",
     fontWeight: 700,
     color: "#a1a1aa",
     marginBottom: 8,
@@ -778,13 +850,13 @@ const styles = {
     display: "flex",
     alignItems: "center",
     gap: 10,
-    padding: "6px 8px",
-    borderRadius: 6,
+    padding: "clamp(6px, 1.2vmin, 10px) clamp(8px, 1.5vmin, 14px)",
+    borderRadius: "clamp(4px, 1vmin, 8px)",
     backgroundColor: "rgba(255,255,255,0.01)",
     border: "1px solid rgba(255,255,255,0.02)",
   },
   queueItemIndex: {
-    fontSize: 12,
+    fontSize: "clamp(10px, 1.8vmin, 13px)",
     fontWeight: 600,
     color: "rgba(255,255,255,0.3)",
     width: 16,
@@ -797,13 +869,13 @@ const styles = {
     gap: 2,
   },
   queueItemMediaName: {
-    fontSize: 13,
+    fontSize: "clamp(11px, 2vmin, 14px)",
     fontWeight: 500,
     color: "#ffffff",
     wordBreak: "break-all",
   },
   queueItemDuration: {
-    fontSize: 11,
+    fontSize: "clamp(9px, 1.6vmin, 12px)",
     color: "rgba(255,255,255,0.4)",
   },
   queueItemBadgeContainer: {
