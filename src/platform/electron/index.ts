@@ -36,14 +36,19 @@ declare global {
   }
 }
 
-function needsFallback(url: string): boolean {
-  return (
-    !url ||
-    url.includes("10.0.2.2") ||
-    url.includes("appassets://") ||
-    url.includes("localhost") ||
-    url.includes("127.0.0.1")
-  );
+function needsFallback(urlString: string): boolean {
+  if (!urlString) return true;
+  try {
+    const url = new URL(urlString);
+    return (
+      url.hostname === "10.0.2.2" ||
+      url.hostname === "localhost" ||
+      url.hostname === "127.0.0.1" ||
+      url.protocol === "appassets:"
+    );
+  } catch {
+    return urlString.startsWith("appassets://");
+  }
 }
 
 export function createElectronPlatform(

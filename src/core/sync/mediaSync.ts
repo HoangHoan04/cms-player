@@ -23,17 +23,28 @@ function toMediaRef(media: Media): MediaRef {
 
 const inFlight = new Map<string, Promise<string>>();
 
+function isInternalLocalUrl(urlString: string): boolean {
+  if (!urlString) return false;
+  try {
+    const url = new URL(urlString);
+    return (
+      url.hostname === "10.0.2.2" ||
+      url.hostname === "localhost" ||
+      url.hostname === "127.0.0.1" ||
+      url.protocol === "appassets:"
+    );
+  } catch {
+    return urlString.startsWith("appassets://");
+  }
+}
+
 async function syncMedia(media: Media): Promise<string> {
   const platform = getPlatform();
   const ref = toMediaRef(media);
 
   const cached = await platform.lookupMedia(ref);
   if (cached?.checksumMatches) {
-    if (
-      cached.url.startsWith("appassets://") ||
-      cached.url.startsWith("http://10.0.2.2") ||
-      cached.url.includes("appassets.androidplatform.net")
-    ) {
+    if (isInternalLocalUrl(cached.url)) {
       console.warn(
         `[mediaSync] Cache trả về URL nội bộ không hợp lệ: ${cached.url}, bỏ qua cache`,
       );
@@ -47,11 +58,7 @@ async function syncMedia(media: Media): Promise<string> {
 
   try {
     const url = await platform.downloadMedia(ref);
-    if (
-      url.startsWith("appassets://") ||
-      url.startsWith("http://10.0.2.2") ||
-      url.includes("appassets.androidplatform.net")
-    ) {
+    if (isInternalLocalUrl(url)) {
       console.error(
         `[mediaSync] Platform trả về URL nội bộ không hợp lệ: ${url}`,
       );
@@ -66,12 +73,13 @@ async function syncMedia(media: Media): Promise<string> {
     });
     return url;
   } catch (err) {
+    const errorDetail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     await reportSyncStatus(media.id, ESyncStatus.FAILED, {
-      failedReason: (err as Error).message,
+      failedReason: `[Player Sync Error] ${errorDetail} - URL: ${media.fileUrl}`,
     });
 
     console.warn(
-      `[mediaSync] Download failed, using original fileUrl: ${media.fileUrl}`,
+      `[mediaSync] Download failed for ${media.id}: ${errorDetail}, using original fileUrl: ${media.fileUrl}`,
     );
     return media.fileUrl;
   }
