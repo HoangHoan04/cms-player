@@ -123,6 +123,22 @@ export async function requestPairingCode(): Promise<{
 
 import { EPairingStatus } from "../../types/enums";
 
+/** Sentinel error: pairing was completed but token already consumed (race condition). */
+export class PairingTokenConsumedError extends Error {
+  constructor() {
+    super("PAIRING_TOKEN_CONSUMED");
+    this.name = "PairingTokenConsumedError";
+  }
+}
+
+/** Thrown when a device has been paired but is waiting for admin activation. */
+export class DevicePendingActivationError extends Error {
+  constructor() {
+    super("DEVICE_PENDING_ACTIVATION");
+    this.name = "DevicePendingActivationError";
+  }
+}
+
 export async function pollPairingStatus(
   pairingCode: string,
 ): Promise<DeviceCredentials | null> {
@@ -132,15 +148,23 @@ export async function pollPairingStatus(
 
   const res = data.data || data;
 
-  if (res.status === EPairingStatus.USED && res.credentials?.accessToken) {
-    const creds: DeviceCredentials = {
-      deviceId: res.deviceId,
-      accessToken: res.credentials.accessToken,
-      refreshToken: res.credentials.refreshToken,
-      tokenExpiresAt: res.credentials.tokenExpiresAt,
-    };
-    storeCredentials(creds);
-    return creds;
+  if (res.status === EPairingStatus.USED) {
+    if (res.credentials?.accessToken) {
+      const creds: DeviceCredentials = {
+        deviceId: res.deviceId,
+        accessToken: res.credentials.accessToken,
+        refreshToken: res.credentials.refreshToken,
+        tokenExpiresAt: res.credentials.tokenExpiresAt,
+      };
+      storeCredentials(creds);
+      return creds;
+    }
+    // Token đã bị consumed bởi lần poll trước (race condition).
+    // Nếu localStorage đã có credentials hợp lệ → dùng luôn.
+    const stored = getStoredCredentials();
+    if (stored) return stored;
+    // Không còn token → throw sentinel để thoát khỏi vòng poll.
+    throw new PairingTokenConsumedError();
   }
 
   if (res.status === EPairingStatus.EXPIRED) {
@@ -186,7 +210,20 @@ function waitForPairingCompletion(
         }
       } catch (err) {
         clearInterval(interval);
-        reject(err);
+        if (err instanceof PairingTokenConsumedError) {
+          // Thiết bị đã được kết nối nhưng token bị consume bởi lần poll trước.
+          // Tạo credentials stub để thoát khỏi màn hình pairing — resolver sẽ
+          // gặp lỗi 401 PENDING_ACTIVATION và hiển thị màn hình chờ duyệt.
+          const stored = getStoredCredentials();
+          if (stored) {
+            resolve(stored);
+          } else {
+            // Không có credentials → throw typed error để App nhận biết
+            reject(new DevicePendingActivationError());
+          }
+        } else {
+          reject(err);
+        }
       }
     }, 3000);
   });
