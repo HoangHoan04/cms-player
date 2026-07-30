@@ -103,15 +103,25 @@ export async function clearMediaCache(): Promise<void> {
   await getPlatform().clearMediaCache();
 }
 
-export function isValidMediaUrl(url: string): boolean {
-  if (!url) return false;
-  return (
-    (url.startsWith("http://") || url.startsWith("https://")) &&
-    !url.includes("10.0.2.2") &&
-    !url.includes("appassets://") &&
-    !url.includes("appassets.androidplatform.net") &&
-    !url.includes("localhost")
-  );
+export function isValidMediaUrl(urlString: string): boolean {
+  if (!urlString) return false;
+  try {
+    const url = new URL(urlString);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+
+    const hostname = url.hostname;
+    return (
+      hostname !== "10.0.2.2" &&
+      hostname !== "localhost" &&
+      hostname !== "127.0.0.1" &&
+      hostname !== "appassets.androidplatform.net"
+    );
+  } catch {
+    return (
+      (urlString.startsWith("http://") || urlString.startsWith("https://")) &&
+      !urlString.startsWith("appassets://")
+    );
+  }
 }
 
 export function getBestMediaUrl(media: Media): string {
