@@ -106,6 +106,7 @@ function formatPairingError(err: unknown): string {
 export async function requestPairingCode(): Promise<{
   code: string;
   expiresAt: string;
+  ttlSec?: number;
 }> {
   const deviceHintCode = randomUUID();
   const osType = await getOsType();
@@ -169,9 +170,11 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
 
 function waitForPairingCompletion(
   code: string,
-  onShowCode: (code: string) => void,
+  expiresAt: string,
+  ttlSec: number,
+  onShowCode: (code: string, expiresAt: string, ttlSec: number) => void,
 ): Promise<DeviceCredentials> {
-  onShowCode(code);
+  onShowCode(code, expiresAt, ttlSec);
 
   return new Promise((resolve, reject) => {
     const interval = setInterval(async () => {
@@ -190,14 +193,14 @@ function waitForPairingCompletion(
 }
 
 export async function ensureDevicePaired(
-  onShowCode: (code: string) => void,
+  onShowCode: (code: string, expiresAt: string, ttlSec: number) => void,
 ): Promise<DeviceCredentials> {
   const reused = await tryReuseStoredCredentials();
   if (reused) return reused;
 
   try {
-    const { code } = await requestPairingCode();
-    return await waitForPairingCompletion(code, onShowCode);
+    const { code, expiresAt, ttlSec = 300 } = await requestPairingCode();
+    return await waitForPairingCompletion(code, expiresAt, ttlSec, onShowCode);
   } catch (err) {
     throw new Error(formatPairingError(err));
   }
