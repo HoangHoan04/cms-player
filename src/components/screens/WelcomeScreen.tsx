@@ -103,8 +103,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
           position: "absolute",
           top: "-10%",
           right: "-10%",
-          width: "50vw",
-          height: "50vw",
+          width: "50vmin",
+          height: "50vmin",
           borderRadius: "50%",
           background: "radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)",
           filter: "blur(50px)",
@@ -116,8 +116,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
           position: "absolute",
           bottom: "-10%",
           left: "-10%",
-          width: "50vw",
-          height: "50vw",
+          width: "50vmin",
+          height: "50vmin",
           borderRadius: "50%",
           background: "radial-gradient(circle, rgba(168,85,247,0.15) 0%, transparent 70%)",
           filter: "blur(50px)",
@@ -129,14 +129,15 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
       <div
         style={{
           position: "relative",
-          width: "60%",
-          maxWidth: "750px",
+          width: "60vmin",
+          maxWidth: "90vw",
+          maxHeight: "65vh",
           aspectRatio: "4/3",
           zIndex: 2,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          marginBottom: "20px",
+          marginBottom: "4vmin",
         }}
       >
         <img
@@ -214,15 +215,15 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
           textAlign: "center",
           animation: "fade-in-text 1.2s cubic-bezier(0.25, 1, 0.5, 1) 1.6s forwards",
           opacity: 0,
-          marginTop: "16px",
+          marginTop: "2vmin",
         }}
       >
         <h2
           style={{
-            fontSize: "32px",
+            fontSize: "clamp(24px, 4.5vmin, 64px)",
             fontWeight: 800,
             letterSpacing: "-0.5px",
-            margin: "0 0 10px 0",
+            margin: "0 0 1.5vmin 0",
             background: "linear-gradient(to right, #ffffff, #c7d2fe, #ffffff)",
             WebkitBackgroundClip: "text",
             WebkitTextFillColor: "transparent",
@@ -233,7 +234,7 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
         </h2>
         <p
           style={{
-            fontSize: "18px",
+            fontSize: "clamp(14px, 2.5vmin, 32px)",
             fontWeight: 500,
             color: "#94a3b8",
             margin: 0,

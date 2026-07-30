@@ -10,6 +10,7 @@ import { clearMediaCache } from "../sync/mediaSync";
 import { checkForUpdate } from "../update/updateChecker";
 import { formatApiError } from "../util/formatApiError";
 import { uploadScreenshot } from "./screenshot";
+import { initDeviceSocket, disconnectDeviceSocket } from "../socket/socket";
 
 const DISRUPTIVE_COMMAND_MAX_AGE_MS = 30 * 60_000;
 
@@ -214,5 +215,12 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
 
   void poll();
   const timer = setInterval(() => void poll(), period);
-  return () => clearInterval(timer);
+  
+  // Khởi tạo socket thức tỉnh, khi nhận tín hiệu sẽ gọi trực tiếp hàm poll
+  initDeviceSocket(poll);
+
+  return () => {
+    clearInterval(timer);
+    disconnectDeviceSocket();
+  };
 }
