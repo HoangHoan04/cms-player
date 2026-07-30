@@ -8,12 +8,26 @@ export interface RuntimeConfig {
   updateCheckIntervalHours: number;
 }
 
+export function isAndroidDebug(): boolean {
+  const bridge = (window as any).Android;
+  if (bridge && typeof bridge.isDebugMode === "function") {
+    return bridge.isDebugMode();
+  }
+  return (
+    import.meta.env.DEV ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "10.0.2.2"
+  );
+}
+
 const OVERRIDE_KEY = "signage_runtime_config";
 const CONFIG_FILE = "runtime-config.json";
 
 const defaults: RuntimeConfig = {
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4300/api",
-  settingsPin: "246813",
+  apiBaseUrl: isAndroidDebug()
+    ? (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4300/api")
+    : "https://cms-api-production-a297.up.railway.app/api",
+  settingsPin: "999999",
   heartbeatIntervalSec: 60,
   contentPollIntervalSec: 30,
   commandPollIntervalSec: 15,
@@ -33,6 +47,21 @@ function shouldForceHttps(hostname: string): boolean {
 function normalizeBaseUrl(url: string): string {
   let trimmed = url.trim().replace(/\/+$/, "");
   if (!trimmed) return trimmed;
+
+  // Tự động sửa lỗi thiếu // sau protocol (ví dụ http:10.0.2.2 -> http://10.0.2.2)
+  if (/^(https?):([^\/])/i.test(trimmed)) {
+    trimmed = trimmed.replace(/^(https?):([^\/])/i, "$1://$2");
+  }
+
+  // Auto-redirect localhost or 127.0.0.1 to 10.0.2.2 when running on Android emulator WebView
+  const hasAndroidBridge = typeof (window as any).Android !== "undefined";
+  if (hasAndroidBridge) {
+    if (trimmed.includes("://localhost")) {
+      trimmed = trimmed.replace("://localhost", "://10.0.2.2");
+    } else if (trimmed.includes("://127.0.0.1")) {
+      trimmed = trimmed.replace("://127.0.0.1", "://10.0.2.2");
+    }
+  }
 
   try {
     const parsed = new URL(
@@ -107,11 +136,26 @@ async function readConfigFile(): Promise<Partial<RuntimeConfig>> {
 
 export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   const fromFile = await readConfigFile();
+  const override = readOverride();
+
+  // Khi đang ở debug/dev (dựa trên cấu hình build APK debug/release)
+  // và override trỏ tới server production, ta tự động bỏ qua override đó
+  // để ưu tiên API local cấu hình trong .env.
+  if (isAndroidDebug()) {
+    if (
+      override.apiBaseUrl &&
+      override.apiBaseUrl.includes("cms-api-production-a297.up.railway.app")
+    ) {
+      delete override.apiBaseUrl;
+      clearRuntimeConfigOverride();
+    }
+  }
+
   current = {
     ...defaults,
     apiBaseUrl: normalizeBaseUrl(defaults.apiBaseUrl),
     ...fromFile,
-    ...readOverride(),
+    ...override,
   };
   return current;
 }

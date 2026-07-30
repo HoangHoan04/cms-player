@@ -142,10 +142,12 @@ function ackCommand(
   );
 }
 
-async function executeCommand(command: DeviceCommand): Promise<void> {
+export async function executeCommand(command: DeviceCommand): Promise<void> {
+  console.log(`[commands] Bắt đầu thực thi lệnh: ${command.commandType} (ID: ${command.id})`);
   const handler = handlers[command.commandType];
 
   if (!handler) {
+    console.warn(`[commands] Lệnh không được hỗ trợ: ${command.commandType}`);
     await ackCommand(
       command.id,
       "FAILED",
@@ -158,6 +160,7 @@ async function executeCommand(command: DeviceCommand): Promise<void> {
     const age = staleAgeMs(command);
     if (age != null) {
       const minutes = Math.round(age / 60_000);
+      console.warn(`[commands] Bỏ qua lệnh quá hạn: ${command.commandType} (tuổi: ${minutes} phút)`);
       await ackCommand(
         command.id,
         "FAILED",
@@ -168,10 +171,13 @@ async function executeCommand(command: DeviceCommand): Promise<void> {
   }
 
   if (handler.ackBeforeRun) {
+    console.log(`[commands] Phản hồi ACKED trước khi chạy cho lệnh: ${command.commandType}`);
     await ackCommand(command.id, "ACKED");
     try {
       await handler.run(command);
+      console.log(`[commands] Thực thi lệnh thành công (ack trước): ${command.commandType}`);
     } catch (err) {
+      console.error(`[commands] Lệnh thất bại (ack trước): ${command.commandType} - Lỗi:`, err);
       await ackCommand(command.id, "FAILED", (err as Error).message);
     }
     return;
@@ -180,7 +186,9 @@ async function executeCommand(command: DeviceCommand): Promise<void> {
   try {
     await handler.run(command);
     await ackCommand(command.id, "ACKED");
+    console.log(`[commands] Thực thi lệnh thành công: ${command.commandType}`);
   } catch (err) {
+    console.error(`[commands] Lệnh thất bại: ${command.commandType} - Lỗi:`, err);
     await ackCommand(command.id, "FAILED", (err as Error).message);
   }
 }
@@ -216,8 +224,14 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
   void poll();
   const timer = setInterval(() => void poll(), period);
   
-  // Khởi tạo socket thức tỉnh, khi nhận tín hiệu sẽ gọi trực tiếp hàm poll
-  initDeviceSocket(poll);
+  // Khởi tạo socket thức tỉnh, khi nhận tín hiệu sẽ gọi trực tiếp hàm poll hoặc thực thi lệnh socket trực tiếp
+  initDeviceSocket(poll, async (cmd) => {
+    try {
+      await executeCommand(cmd);
+    } catch (err) {
+      console.error("[commands] Thực thi lệnh trực tiếp từ socket thất bại:", err);
+    }
+  });
 
   return () => {
     clearInterval(timer);

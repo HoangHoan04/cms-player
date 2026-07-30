@@ -5,13 +5,11 @@ export function PairingScreen({
   ttlSec,
   isExpired,
   onResend,
-  settingsOverlay,
 }: {
   code: string;
   ttlSec: number;
   isExpired: boolean;
   onResend: () => void;
-  settingsOverlay: React.ReactNode;
 }) {
   const initialTtl = Number(ttlSec) || 300;
   const [secondsLeft, setSecondsLeft] = useState<number>(initialTtl);
@@ -270,7 +268,6 @@ export function PairingScreen({
           để đổi địa chỉ server
         </div>
       </div>
-      {settingsOverlay}
     </>
   );
 }
