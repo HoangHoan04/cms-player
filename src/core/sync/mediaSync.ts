@@ -58,9 +58,12 @@ export function isDevInternalUrl(urlString: string): boolean {
   }
 }
 
-/** Android WebViewAssetLoader media URLs — valid local cache. */
+/** Android local cache URLs (WebViewAssetLoader https host or content:// provider). */
 export function isAndroidCachedMediaUrl(urlString: string): boolean {
   if (!urlString) return false;
+  if (urlString.startsWith("content://") && urlString.includes(".mediacache/")) {
+    return true;
+  }
   try {
     const url = new URL(urlString);
     return (
@@ -263,4 +266,14 @@ export async function clearMediaCache(): Promise<void> {
   inFlight.clear();
   notifySyncState();
   await getPlatform().clearMediaCache();
+}
+
+/** Drop one bad local cache entry (e.g. after early PIPELINE_ERROR_READ). */
+export async function invalidateCachedMedia(mediaId: string): Promise<void> {
+  inFlight.delete(mediaId);
+  notifySyncState();
+  const platform = getPlatform();
+  if (platform.invalidateMedia) {
+    await platform.invalidateMedia(mediaId);
+  }
 }

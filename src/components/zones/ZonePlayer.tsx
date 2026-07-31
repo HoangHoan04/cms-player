@@ -3,6 +3,7 @@ import { requiresMutedAutoplay } from "../../core/playback/volume";
 import { reportProofOfPlay } from "../../core/proof/proofOfPlay";
 import {
   ensureMediaSynced,
+  invalidateCachedMedia,
   isAndroidCachedMediaUrl,
   isOnline,
   prefetchPlaylistMedia,
@@ -14,6 +15,10 @@ interface ZonePlayerProps {
   items: ResolvedPlaylistItem[];
   playlistId?: string;
 }
+
+/** 1×1 black PNG — blocks Chromium's default gray Play glyph. */
+const BLACK_POSTER =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQABAf8C5Z8AAAAASUVORK5CYII=";
 
 function itemsSignature(items: ResolvedPlaylistItem[]): string {
   return items.map((i) => `${i.id}:${i.media.id}:${i.sortOrder}`).join("|");
@@ -31,7 +36,13 @@ function watchdogMs(item: ResolvedPlaylistItem): number {
   const display = Number(item.displayDuration) || 0;
   const mediaDuration = Number(item.media.duration) || 0;
   const base = Math.max(display, mediaDuration, 5);
-  return (base + 5) * 1000;
+  return (base + 8) * 1000;
+}
+
+function nearEnd(el: HTMLMediaElement): boolean {
+  const { currentTime, duration } = el;
+  if (!Number.isFinite(duration) || duration <= 0) return false;
+  return currentTime / duration >= 0.9 || duration - currentTime <= 1.5;
 }
 
 export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
@@ -40,12 +51,12 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     itemId: string;
     url: string;
   } | null>(null);
-  /** Keep last successfully rendered media on screen while next item syncs. */
   const [display, setDisplay] = useState<{
     item: ResolvedPlaylistItem;
     url: string;
   } | null>(null);
-  const [loadingNext, setLoadingNext] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false);
+  const [loadingHint, setLoadingHint] = useState(false);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,6 +64,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   const itemStartedAt = useRef<Date | null>(null);
   const localFallbackTried = useRef(false);
   const advancingRef = useRef(false);
+  const playedRef = useRef(false);
   const itemsSigRef = useRef("");
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -65,19 +77,19 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   const mediaUrl =
     currentItem && resolved?.itemId === currentItem.id ? resolved.url : null;
 
-  // Reset index only when playlist item identity changes
   useEffect(() => {
     const sig = `${playlistId || ""}::${itemsSignature(items)}`;
     if (sig !== itemsSigRef.current) {
       const prev = itemsSigRef.current;
       itemsSigRef.current = sig;
-      // First mount or real identity change — reset playback position
       if (prev) {
         setCurrentIndex(0);
         setResolved(null);
         setDisplay(null);
+        setMediaReady(false);
         setErrorDetails(null);
         localFallbackTried.current = false;
+        playedRef.current = false;
       }
     } else if (currentIndex >= items.length && items.length > 0) {
       setCurrentIndex(0);
@@ -101,10 +113,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     clearTimers();
 
     const list = itemsRef.current;
-    const idx = Math.min(
-      currentIndex,
-      Math.max(0, list.length - 1),
-    );
+    const idx = Math.min(currentIndex, Math.max(0, list.length - 1));
     const item = list[idx];
 
     if (item && itemStartedAt.current) {
@@ -122,13 +131,14 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     }
 
     localFallbackTried.current = false;
+    playedRef.current = false;
+    setMediaReady(false);
     setErrorDetails(null);
     setCurrentIndex((prev) => {
       if (list.length === 0) return 0;
       return (prev + 1) % list.length;
     });
 
-    // Allow next advance after state flush
     queueMicrotask(() => {
       advancingRef.current = false;
     });
@@ -139,92 +149,98 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     timerRef.current = setTimeout(() => goToNextItem(true), ms);
   }
 
-  // Resolve current item URL + prefetch next
+  function startWatchdog(item: ResolvedPlaylistItem) {
+    if (isSingleItem) return;
+    if (watchdogRef.current) clearTimeout(watchdogRef.current);
+    watchdogRef.current = setTimeout(() => {
+      console.warn(
+        `[ZonePlayer] Watchdog hết hạn cho ${item.media.id}, bỏ qua`,
+      );
+      goToNextItem(true);
+    }, watchdogMs(item));
+  }
+
+  // Resolve current + prefetch next
   useEffect(() => {
     if (!currentItem) return;
 
     itemStartedAt.current = new Date();
     localFallbackTried.current = false;
-    let cancelled = false;
+    playedRef.current = false;
+    setMediaReady(false);
     setErrorDetails(null);
+    setLoadingHint(true);
 
-    const alreadyReady =
-      resolved?.itemId === currentItem.id && Boolean(resolved.url);
-    if (!alreadyReady) {
-      setLoadingNext(true);
-    }
+    let cancelled = false;
 
     ensureMediaSynced(currentItem.media)
       .then((url) => {
         if (cancelled) return;
         setResolved({ itemId: currentItem.id, url });
         setDisplay({ item: currentItem, url });
-        setLoadingNext(false);
+        setLoadingHint(false);
       })
       .catch((err) => {
         const errorMsg = `Lỗi tải media: ${err instanceof Error ? err.message : String(err)}`;
         console.error("[ZonePlayer]", errorMsg);
         if (cancelled) return;
-        setLoadingNext(false);
+        setLoadingHint(false);
         setErrorDetails(errorMsg);
-        scheduleSkip(2000);
+        scheduleSkip(1500);
       });
 
-    // Prefetch next 2 items while current plays
     const list = itemsRef.current;
     if (list.length > 1) {
-      const nextMedia = [1, 2].map(
-        (offset) => list[(safeIndex + offset) % list.length]?.media,
-      ).filter(Boolean);
-      void prefetchPlaylistMedia(nextMedia as typeof list[0]["media"][]);
+      const nextMedia = [1, 2]
+        .map((offset) => list[(safeIndex + offset) % list.length]?.media)
+        .filter(Boolean);
+      void prefetchPlaylistMedia(nextMedia as (typeof list)[0]["media"][]);
     }
 
     return () => {
       cancelled = true;
       clearTimers();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-sync on item change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentItem?.id]);
 
-  // Image / HTML5 duration timer + AV watchdog
+  // Image / HTML5 duration timer (after ready)
   useEffect(() => {
-    if (!currentItem || !mediaUrl) return;
+    if (!currentItem || !mediaUrl || !mediaReady) return;
+    if (isAvType(currentItem.media.fileType)) return;
 
     clearTimers();
-
-    if (!isAvType(currentItem.media.fileType)) {
-      timerRef.current = setTimeout(
-        () => goToNextItem(false),
-        Math.max(1, currentItem.displayDuration) * 1000,
-      );
-      return () => clearTimers();
-    }
-
-    // VIDEO/AUDIO/STREAM: watchdog if onEnded never fires
-    if (!isSingleItem) {
-      watchdogRef.current = setTimeout(() => {
-        console.warn(
-          `[ZonePlayer] Watchdog hết hạn cho ${currentItem.media.id}, bỏ qua`,
-        );
-        goToNextItem(true);
-      }, watchdogMs(currentItem));
-    }
-
+    timerRef.current = setTimeout(
+      () => goToNextItem(false),
+      Math.max(1, currentItem.displayDuration) * 1000,
+    );
     return () => clearTimers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentItem?.id, mediaUrl, isSingleItem]);
+  }, [currentItem?.id, mediaUrl, mediaReady]);
 
-  function handleMediaError(
+  async function handleMediaError(
     kind: "video" | "audio",
+    el: HTMLMediaElement,
     mediaErrorCode?: number,
   ) {
     if (!currentItem || !mediaUrl) return;
 
+    // Near EOF Chromium sometimes fires error instead of ended — treat as success
+    if (nearEnd(el)) {
+      console.warn(
+        `[ZonePlayer] Lỗi gần cuối ${kind} — coi như phát xong (${currentItem.media.id})`,
+      );
+      goToNextItem(false);
+      return;
+    }
+
     const isLocal = isAndroidCachedMediaUrl(mediaUrl);
     const remoteUrl = currentItem.media.fileUrl;
+    const earlyFailure = !playedRef.current || el.currentTime < 2;
 
     if (
       isLocal &&
+      earlyFailure &&
       !localFallbackTried.current &&
       remoteUrl &&
       mediaUrl !== remoteUrl &&
@@ -232,41 +248,46 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     ) {
       localFallbackTried.current = true;
       console.warn(
-        `[ZonePlayer] Lỗi ${kind} local (${currentItem.media.id}). Fallback remote một lần: ${remoteUrl}`,
+        `[ZonePlayer] Lỗi ${kind} local sớm (${currentItem.media.id}). Fallback remote một lần + invalidate cache.`,
       );
+      void invalidateCachedMedia(currentItem.media.id);
+      setMediaReady(false);
       setResolved({ itemId: currentItem.id, url: remoteUrl });
       setDisplay({ item: currentItem, url: remoteUrl });
       return;
     }
 
-    let errorMsg = `Lỗi phát ${kind} không xác định`;
-    if (mediaErrorCode != null) {
-      switch (mediaErrorCode) {
-        case 1:
-          errorMsg = "MEDIA_ERR_ABORTED";
-          break;
-        case 2:
-          errorMsg = "MEDIA_ERR_NETWORK";
-          break;
-        case 3:
-          errorMsg = "MEDIA_ERR_DECODE";
-          break;
-        case 4:
-          errorMsg = "MEDIA_ERR_SRC_NOT_SUPPORTED";
-          break;
-      }
+    let errorMsg = `Lỗi phát ${kind}`;
+    if (mediaErrorCode === 3) {
+      errorMsg = "MEDIA_ERR_DECODE";
+      void reportSyncStatusDecode(currentItem.media.id);
+    } else if (mediaErrorCode === 4) {
+      errorMsg = "MEDIA_ERR_SRC_NOT_SUPPORTED";
+    } else if (mediaErrorCode === 2) {
+      errorMsg = "MEDIA_ERR_NETWORK";
     }
 
     console.error(
       `[ZonePlayer] ${errorMsg} (ID: ${currentItem.media.id}) URL: ${mediaUrl}`,
     );
-    setErrorDetails(`${errorMsg}`);
-    scheduleSkip(2000);
+    setErrorDetails(errorMsg);
+    scheduleSkip(1500);
+  }
+
+  function reportSyncStatusDecode(mediaId: string) {
+    // Fire-and-forget via ensure path — import would cycle; use dynamic report
+    void import("../../core/offline/outbox").then(({ postReliable }) =>
+      postReliable(
+        "/player/device/content-sync/report",
+        { mediaId, status: "FAILED", failedReason: "DECODE_ERROR" },
+        { dedupeKey: `content-sync:${mediaId}` },
+      ),
+    );
   }
 
   if (!currentItem && !display) {
     return (
-      <div className="zone-empty" style={errorScreenStyle}>
+      <div className="zone-empty" style={stageStyle}>
         Không có nội dung
       </div>
     );
@@ -274,103 +295,149 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
 
   const renderItem = mediaUrl && currentItem ? currentItem : display?.item;
   const renderUrl = mediaUrl && currentItem ? mediaUrl : display?.url;
-
-  if (!renderItem || !renderUrl) {
-    return (
-      <div className="zone-loading" style={errorScreenStyle}>
-        <div
-          style={{
-            color: "#4f8cff",
-            fontWeight: "bold",
-            fontSize: 14,
-            marginBottom: 4,
-          }}
-        >
-          Đang tải nội dung...
-        </div>
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>
-          ID: {currentItem?.media.id}
-        </div>
-      </div>
-    );
-  }
-
-  const type = renderItem.media.fileType;
-  const showBusy = loadingNext && resolved?.itemId !== currentItem?.id;
+  const type = renderItem?.media.fileType;
+  const showCover =
+    !renderUrl ||
+    !mediaReady ||
+    loadingHint ||
+    Boolean(errorDetails);
 
   return (
-    <div style={mediaContainerStyle}>
-      {(type === EFileType.VIDEO || type === EFileType.STREAM) && (
-        <video
-          key={`${renderItem.id}:${renderUrl}`}
-          src={renderUrl}
-          autoPlay
-          muted={requiresMutedAutoplay()}
-          loop={isSingleItem && renderItem.id === currentItem?.id}
-          playsInline
-          onEnded={() => {
-            if (renderItem.id === currentItem?.id) goToNextItem(false);
-          }}
-          onError={(e) => {
-            if (renderItem.id !== currentItem?.id) return;
-            handleMediaError("video", e.currentTarget.error?.code);
-          }}
-          style={mediaFitStyle}
-        />
-      )}
+    <div style={stageStyle}>
+      {renderItem &&
+        renderUrl &&
+        (type === EFileType.VIDEO || type === EFileType.STREAM) && (
+          <video
+            key={`${renderItem.id}:${renderUrl}`}
+            src={renderUrl}
+            poster={BLACK_POSTER}
+            autoPlay
+            muted={requiresMutedAutoplay()}
+            loop={isSingleItem && renderItem.id === currentItem?.id}
+            playsInline
+            controls={false}
+            disablePictureInPicture
+            preload="auto"
+            onLoadedData={(e) => {
+              if (renderItem.id !== currentItem?.id) return;
+              void e.currentTarget.play().catch(() => {
+                /* autoplay may need muted — VolumeManager handles */
+              });
+            }}
+            onPlaying={() => {
+              if (renderItem.id !== currentItem?.id) return;
+              playedRef.current = true;
+              setMediaReady(true);
+              setLoadingHint(false);
+              setErrorDetails(null);
+              startWatchdog(renderItem);
+            }}
+            onCanPlay={() => {
+              if (renderItem.id !== currentItem?.id) return;
+              // Show once we can paint a frame even before playing event
+              setMediaReady(true);
+              setLoadingHint(false);
+            }}
+            onEnded={() => {
+              if (renderItem.id === currentItem?.id) goToNextItem(false);
+            }}
+            onError={(e) => {
+              if (renderItem.id !== currentItem?.id) return;
+              void handleMediaError(
+                "video",
+                e.currentTarget,
+                e.currentTarget.error?.code,
+              );
+            }}
+            style={{
+              ...mediaFitStyle,
+              opacity: mediaReady && renderItem.id === currentItem?.id ? 1 : 0,
+            }}
+          />
+        )}
 
-      {type === EFileType.AUDIO && (
-        <div style={audioContainerStyle}>
+      {renderItem && renderUrl && type === EFileType.AUDIO && (
+        <div style={{ ...mediaFitStyle, opacity: mediaReady ? 1 : 0 }}>
           <audio
             key={`${renderItem.id}:${renderUrl}`}
             src={renderUrl}
             autoPlay
             loop={isSingleItem && renderItem.id === currentItem?.id}
+            preload="auto"
+            onPlaying={() => {
+              if (renderItem.id !== currentItem?.id) return;
+              playedRef.current = true;
+              setMediaReady(true);
+              startWatchdog(renderItem);
+            }}
             onEnded={() => {
               if (renderItem.id === currentItem?.id) goToNextItem(false);
             }}
-            onError={() => {
+            onError={(e) => {
               if (renderItem.id !== currentItem?.id) return;
-              handleMediaError("audio");
+              void handleMediaError("audio", e.currentTarget);
             }}
           />
-          <span style={{ color: "#fff" }}>♫ {renderItem.media.id}</span>
         </div>
       )}
 
-      {type === EFileType.HTML5 && (
+      {renderItem && renderUrl && type === EFileType.HTML5 && (
         <iframe
           key={renderItem.id}
           src={renderUrl}
           title={renderItem.media.id}
-          style={{ width: "100%", height: "100%", border: "none" }}
+          onLoad={() => {
+            setMediaReady(true);
+            setLoadingHint(false);
+          }}
+          style={{
+            width: "100%",
+            height: "100%",
+            border: "none",
+            opacity: mediaReady ? 1 : 0,
+          }}
         />
       )}
 
-      {type !== EFileType.VIDEO &&
+      {renderItem &&
+        renderUrl &&
+        type !== EFileType.VIDEO &&
         type !== EFileType.STREAM &&
         type !== EFileType.AUDIO &&
         type !== EFileType.HTML5 && (
           <img
             key={renderItem.id}
             src={renderUrl}
-            alt={renderItem.media.id}
-            style={mediaFitStyle}
+            alt=""
+            onLoad={() => {
+              setMediaReady(true);
+              setLoadingHint(false);
+            }}
+            onError={() => {
+              setErrorDetails("IMAGE_LOAD_ERROR");
+              scheduleSkip(1500);
+            }}
+            style={{
+              ...mediaFitStyle,
+              opacity: mediaReady ? 1 : 0,
+            }}
           />
         )}
 
-      {showBusy && (
-        <div style={busyOverlayStyle}>Đang tải mục tiếp theo…</div>
-      )}
-
-      {errorDetails && (
-        <div style={busyOverlayStyle}>{errorDetails}</div>
+      {showCover && (
+        <div style={coverStyle} aria-hidden={!loadingHint && !errorDetails}>
+          {errorDetails ? (
+            <span style={coverTextStyle}>{errorDetails}</span>
+          ) : (
+            <span style={coverTextStyle}>Đang tải nội dung…</span>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-const mediaContainerStyle: CSSProperties = {
+const stageStyle: CSSProperties = {
   width: "100%",
   height: "100%",
   display: "flex",
@@ -379,11 +446,7 @@ const mediaContainerStyle: CSSProperties = {
   overflow: "hidden",
   background: "#000",
   position: "relative",
-};
-
-const audioContainerStyle: CSSProperties = {
-  ...mediaContainerStyle,
-  background: "#111",
+  color: "#fff",
 };
 
 const mediaFitStyle: CSSProperties = {
@@ -392,31 +455,21 @@ const mediaFitStyle: CSSProperties = {
   width: "100%",
   height: "100%",
   objectFit: "contain",
+  background: "#000",
 };
 
-const errorScreenStyle: CSSProperties = {
-  width: "100%",
-  height: "100%",
+const coverStyle: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  background: "#000",
   display: "flex",
-  flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
-  background: "#000",
-  color: "#fff",
-  padding: 16,
-  boxSizing: "border-box",
-  textAlign: "center",
+  zIndex: 2,
 };
 
-const busyOverlayStyle: CSSProperties = {
-  position: "absolute",
-  right: 12,
-  bottom: 12,
-  background: "rgba(0,0,0,0.65)",
-  color: "rgba(255,255,255,0.85)",
-  fontSize: 11,
-  padding: "6px 10px",
-  borderRadius: 6,
-  maxWidth: "70%",
-  wordBreak: "break-all",
+const coverTextStyle: CSSProperties = {
+  fontSize: 13,
+  color: "rgba(255,255,255,0.55)",
+  fontFamily: "system-ui, sans-serif",
 };
