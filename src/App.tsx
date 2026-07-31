@@ -81,8 +81,9 @@ function App() {
             setCurrentLayoutInfo(null);
           }
 
+          // Non-blocking warm cache — ZonePlayer already resolves current item.
           if (resolved.type === EContentType.PLAYLIST && resolved.playlist) {
-            await preloadPlaylistMedia(
+            void preloadPlaylistMedia(
               resolved.playlist.items.map((item) => item.media),
             );
           }
@@ -91,7 +92,7 @@ function App() {
             resolved.type === EContentType.EMERGENCY &&
             resolved.emergency?.media
           ) {
-            await preloadPlaylistMedia([resolved.emergency.media]);
+            void preloadPlaylistMedia([resolved.emergency.media]);
           }
         },
         undefined,
@@ -175,10 +176,51 @@ function App() {
           contentError,
           isPendingApproval,
           content,
-          syncingCount,
         )}
       </div>
       {settingsOverlay}
+
+      {/* Floating Sync Overlay */}
+      {syncingCount > 0 && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 24,
+            right: 24,
+            zIndex: 9999,
+            background: "rgba(15, 23, 42, 0.85)",
+            backdropFilter: "blur(8px)",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+            borderRadius: 16,
+            padding: "12px 20px",
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.5)",
+            fontFamily: "sans-serif",
+            color: "#fff",
+          }}
+        >
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: "50%",
+              border: "2px solid rgba(255, 255, 255, 0.1)",
+              borderTopColor: "#4f8cff",
+              animation: "spin 1s linear infinite",
+            }}
+          />
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: "#fff" }}>
+              Đang đồng bộ dữ liệu
+            </span>
+            <span style={{ fontSize: 11, color: "rgba(255, 255, 255, 0.6)" }}>
+              Còn lại {syncingCount} tệp...
+            </span>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -192,7 +234,6 @@ function renderContent(
   contentError: string | null,
   isPendingApproval: boolean,
   content: ResolvedContent | null,
-  syncingCount: number,
 ) {
   if (pairingInfo) {
     return (
@@ -356,17 +397,6 @@ function renderContent(
           </div>
         </div>
       </div>
-    );
-  }
-
-  if (syncingCount > 0) {
-    return (
-      <LoadingScreen
-        title="Đang tải dữ liệu phương tiện"
-        subtitle={`Vui lòng chờ trong giây lát (${syncingCount} tệp còn lại)...`}
-        accentColor="#4f8cff"
-        logoUrl={LOGO_URL}
-      />
     );
   }
 

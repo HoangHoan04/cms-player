@@ -1,11 +1,12 @@
 import { apiClient } from "../../api/client";
 import type { ResolvedContent } from "../../types/domain";
+import { EContentType } from "../../types/enums";
 import { getStoredCredentials } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
 import { extractApiErrorCode, formatApiError } from "../util/formatApiError";
 
 /**
- * Error gữ lại errorCode từ server — dùng để map logic mà không phụ thuộc vào nội dung message.
+ * Error giữ lại errorCode từ server — dùng để map logic mà không phụ thuộc vào nội dung message.
  */
 export class ApiError extends Error {
   readonly errorCode: string | null;
@@ -16,19 +17,64 @@ export class ApiError extends Error {
   }
 }
 
+export function contentSignature(content: ResolvedContent): string {
+  if (content.type === EContentType.EMERGENCY || content.emergency) {
+    return JSON.stringify({
+      type: content.type,
+      id: content.emergency?.id ?? null,
+      mediaId: content.emergency?.mediaId ?? content.emergency?.media?.id ?? null,
+      validUntil: content.validUntil ?? null,
+    });
+  }
+
+  const playlist = content.playlist;
+  const items = playlist?.items ?? [];
+  return JSON.stringify({
+    type: content.type,
+    id: playlist?.id ?? null,
+    updatedHint: content.validUntil ?? null,
+    items: items.map((i) => ({
+      id: i.id,
+      mediaId: i.media?.id,
+      sortOrder: i.sortOrder,
+      zoneId: i.zoneId,
+      displayDuration: i.displayDuration,
+      fileUrl: i.media?.fileUrl,
+      checksum: i.media?.checksum,
+    })),
+  });
+}
+
 export async function resolveCurrentContent(): Promise<ResolvedContent> {
   const creds = getStoredCredentials();
   if (!creds?.deviceId)
     throw new Error("Chưa có deviceId — cần ghép nối thiết bị");
 
   const cacheKey = `resolved_content_${creds.deviceId}`;
+  const etagKey = `resolved_content_etag_${creds.deviceId}`;
 
   try {
-    const { data } = await apiClient.get<{ data?: ResolvedContent }>(
+    const etag = localStorage.getItem(etagKey) || undefined;
+    const response = await apiClient.get<{ data?: ResolvedContent }>(
       `/player/device/resolve-content/${creds.deviceId}`,
+      {
+        headers: etag ? { "If-None-Match": etag } : undefined,
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 304,
+      },
     );
-    const resolved = (data.data ?? data) as ResolvedContent;
+
+    if (response.status === 304) {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        return JSON.parse(cached) as ResolvedContent;
+      }
+    }
+
+    const resolved = (response.data.data ?? response.data) as ResolvedContent;
     localStorage.setItem(cacheKey, JSON.stringify(resolved));
+    const newEtag = response.headers?.etag || response.headers?.ETag;
+    if (newEtag) localStorage.setItem(etagKey, String(newEtag));
     return resolved;
   } catch (err) {
     const cached = localStorage.getItem(cacheKey);
@@ -40,7 +86,10 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
         console.error("[resolver] Lỗi parse offline cache:", parseErr);
       }
     }
-    throw new ApiError(formatApiError(err, "resolve-content"), extractApiErrorCode(err));
+    throw new ApiError(
+      formatApiError(err, "resolve-content"),
+      extractApiErrorCode(err),
+    );
   }
 }
 
@@ -58,6 +107,27 @@ export function startContentResolverLoop(
 
   let lastSignature = "";
   let running = false;
+  let validUntilTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearValidUntilTimer = () => {
+    if (validUntilTimer) {
+      clearTimeout(validUntilTimer);
+      validUntilTimer = null;
+    }
+  };
+
+  const scheduleValidUntil = (content: ResolvedContent) => {
+    clearValidUntilTimer();
+    if (!content.validUntil) return;
+    const at = Date.parse(content.validUntil);
+    if (Number.isNaN(at)) return;
+    const delay = Math.max(1_000, at - Date.now() + 500);
+    // Cap to avoid huge timers; poll loop still covers long slots
+    const capped = Math.min(delay, 6 * 60 * 60 * 1000);
+    validUntilTimer = setTimeout(() => {
+      void tick(true);
+    }, capped);
+  };
 
   const tick = async (force = false) => {
     if (running) return;
@@ -65,15 +135,13 @@ export function startContentResolverLoop(
 
     try {
       const content = await resolveCurrentContent();
-      const signature = JSON.stringify({
-        type: content.type,
-        id: content.playlist?.id ?? content.emergency?.id ?? null,
-      });
+      const signature = contentSignature(content);
 
       if (force || signature !== lastSignature) {
         lastSignature = signature;
         await onContentChanged(content);
       }
+      scheduleValidUntil(content);
     } catch (err) {
       console.error("[resolver] Lỗi resolve nội dung:", err);
       onError?.(err instanceof Error ? err : new ApiError(String(err)));
@@ -86,7 +154,10 @@ export function startContentResolverLoop(
   const timer = setInterval(() => void tick(), period);
 
   return {
-    stop: () => clearInterval(timer),
+    stop: () => {
+      clearInterval(timer);
+      clearValidUntilTimer();
+    },
     refresh: async () => {
       lastSignature = "";
       await tick(true);

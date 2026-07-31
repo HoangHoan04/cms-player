@@ -13,18 +13,18 @@ function emptyToUndefined(value?: string): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-function needsFallback(urlString: string): boolean {
+/** Only reject true emulator/dev hosts — appassets.androidplatform.net is valid. */
+function isDevInternalUrl(urlString: string): boolean {
   if (!urlString) return true;
   try {
     const url = new URL(urlString);
     return (
       url.hostname === "10.0.2.2" ||
       url.hostname === "localhost" ||
-      url.hostname === "127.0.0.1" ||
-      url.protocol === "appassets:"
+      url.hostname === "127.0.0.1"
     );
   } catch {
-    return urlString.startsWith("appassets://");
+    return false;
   }
 }
 
@@ -73,14 +73,11 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
         const raw = await invokeNative(bridge, "lookupMedia", media, 30_000);
         const result = parseJsonSafely<CachedMedia | null>(raw, null);
 
-        if (result && result.url) {
-          if (needsFallback(result.url)) {
-            console.warn(
-              `[AndroidPlatform] Cache URL không hợp lệ: ${result.url}, bỏ qua cache`,
-            );
-            await this.clearMediaCache();
-            return null;
-          }
+        if (result?.url && isDevInternalUrl(result.url)) {
+          console.warn(
+            `[AndroidPlatform] Cache URL dev nội bộ: ${result.url}, bỏ qua entry (không xóa toàn bộ cache)`,
+          );
+          return null;
         }
 
         return result;
@@ -93,7 +90,7 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
     downloadMedia(media: MediaRef): Promise<string> {
       return invokeNative(bridge, "downloadMedia", media)
         .then((url: string) => {
-          if (needsFallback(url)) {
+          if (isDevInternalUrl(url)) {
             console.error(
               `[AndroidPlatform] downloadMedia trả về URL không hợp lệ: ${url}`,
             );
@@ -103,8 +100,9 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
         })
         .catch((error) => {
           console.error("[AndroidPlatform] downloadMedia error:", error);
-          // @ts-ignore - media.fileUrl exists in MediaRef but not in type
-          return media.url || media.fileUrl || "";
+          throw error instanceof Error
+            ? error
+            : new Error(String(error));
         });
     },
 

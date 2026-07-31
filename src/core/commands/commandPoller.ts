@@ -142,17 +142,41 @@ function ackCommand(
   );
 }
 
+const activeCommandIds = new Set<string>();
+const executedCommandIds = new Set<string>();
+const executedQueue: string[] = [];
+
+function markCommandExecuted(id: string) {
+  if (executedCommandIds.has(id)) return;
+  executedCommandIds.add(id);
+  executedQueue.push(id);
+  if (executedQueue.length > 200) {
+    const oldest = executedQueue.shift();
+    if (oldest) executedCommandIds.delete(oldest);
+  }
+}
+
 export async function executeCommand(command: DeviceCommand): Promise<void> {
+  if (activeCommandIds.has(command.id) || executedCommandIds.has(command.id)) {
+    console.warn(`[commands] Bỏ qua lệnh trùng lặp hoặc đang thực thi: ${command.commandType} (ID: ${command.id})`);
+    return;
+  }
+
+  // Mark immediately (before any await) so socket + poll cannot double-run SYNC.
+  activeCommandIds.add(command.id);
+  markCommandExecuted(command.id);
   console.log(`[commands] Bắt đầu thực thi lệnh: ${command.commandType} (ID: ${command.id})`);
   const handler = handlers[command.commandType];
 
+  const finish = (status: "ACKED" | "FAILED", errReason?: string) => {
+    activeCommandIds.delete(command.id);
+    markCommandExecuted(command.id);
+    return ackCommand(command.id, status, errReason);
+  };
+
   if (!handler) {
     console.warn(`[commands] Lệnh không được hỗ trợ: ${command.commandType}`);
-    await ackCommand(
-      command.id,
-      "FAILED",
-      `Player chưa hỗ trợ lệnh "${command.commandType}"`,
-    );
+    await finish("FAILED", `Player chưa hỗ trợ lệnh "${command.commandType}"`);
     return;
   }
 
@@ -161,8 +185,7 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
     if (age != null) {
       const minutes = Math.round(age / 60_000);
       console.warn(`[commands] Bỏ qua lệnh quá hạn: ${command.commandType} (tuổi: ${minutes} phút)`);
-      await ackCommand(
-        command.id,
+      await finish(
         "FAILED",
         `Bỏ qua lệnh "${command.commandType}" vì đã chờ ${minutes} phút, quá hạn ${DISRUPTIVE_COMMAND_MAX_AGE_MS / 60_000} phút. Gửi lại nếu vẫn cần.`,
       );
@@ -176,20 +199,22 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
     try {
       await handler.run(command);
       console.log(`[commands] Thực thi lệnh thành công (ack trước): ${command.commandType}`);
+      activeCommandIds.delete(command.id);
+      markCommandExecuted(command.id);
     } catch (err) {
       console.error(`[commands] Lệnh thất bại (ack trước): ${command.commandType} - Lỗi:`, err);
-      await ackCommand(command.id, "FAILED", (err as Error).message);
+      await finish("FAILED", (err as Error).message);
     }
     return;
   }
 
   try {
     await handler.run(command);
-    await ackCommand(command.id, "ACKED");
+    await finish("ACKED");
     console.log(`[commands] Thực thi lệnh thành công: ${command.commandType}`);
   } catch (err) {
     console.error(`[commands] Lệnh thất bại: ${command.commandType} - Lỗi:`, err);
-    await ackCommand(command.id, "FAILED", (err as Error).message);
+    await finish("FAILED", (err as Error).message);
   }
 }
 
