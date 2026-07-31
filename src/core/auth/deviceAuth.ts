@@ -201,20 +201,37 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
   }
 }
 
-import { initDeviceSocket } from "../socket/socket";
+import { initDeviceSocket, disconnectDeviceSocket } from "../socket/socket";
 
 function waitForPairingCompletion(
   code: string,
   expiresAt: string,
   ttlSec: number,
   onShowCode: (code: string, expiresAt: string, ttlSec: number) => void,
+  signal?: AbortSignal,
 ): Promise<DeviceCredentials> {
   onShowCode(code, expiresAt, ttlSec);
 
   return new Promise((resolve, reject) => {
     const cleanup = () => {
       clearInterval(interval);
+      if (signal) {
+        signal.removeEventListener("abort", onAbort);
+      }
     };
+
+    const onAbort = () => {
+      cleanup();
+      disconnectDeviceSocket();
+      reject(new Error("ABORTED"));
+    };
+
+    if (signal?.aborted) {
+      return onAbort();
+    }
+    if (signal) {
+      signal.addEventListener("abort", onAbort);
+    }
 
     const onSocketPaired = (creds: any) => {
       cleanup();
@@ -234,7 +251,7 @@ function waitForPairingCompletion(
     initDeviceSocket(
       () => {},
       async () => {},
-      onSocketPaired,
+      onSocketPaired
     );
 
     const interval = setInterval(async () => {
@@ -263,13 +280,14 @@ function waitForPairingCompletion(
 
 export async function ensureDevicePaired(
   onShowCode: (code: string, expiresAt: string, ttlSec: number) => void,
+  signal?: AbortSignal,
 ): Promise<DeviceCredentials> {
   const reused = await tryReuseStoredCredentials();
   if (reused) return reused;
 
   try {
     const { code, expiresAt, ttlSec = 300 } = await requestPairingCode();
-    return await waitForPairingCompletion(code, expiresAt, ttlSec, onShowCode);
+    return await waitForPairingCompletion(code, expiresAt, ttlSec, onShowCode, signal);
   } catch (err) {
     if (err instanceof DevicePendingActivationError) {
       throw err;
