@@ -16,7 +16,7 @@ import { startOutboxFlushLoop } from "./core/offline/outbox";
 import { startVolumeManager } from "./core/playback/volume";
 import { startContentResolverLoop } from "./core/resolver/resolveContent";
 import { useSettingsGate } from "./core/settings/useSettingsGate";
-import { preloadPlaylistMedia } from "./core/sync/mediaSync";
+import { preloadPlaylistMedia, subscribeSyncState } from "./core/sync/mediaSync";
 import { startUpdateCheckLoop } from "./core/update/updateChecker";
 import { isPendingActivationError } from "./core/util/formatApiError";
 import type { ResolvedContent } from "./types/domain";
@@ -38,6 +38,11 @@ function App() {
     (() => Promise<void>) | null
   >(null);
   const settings = useSettingsGate();
+  const [syncingCount, setSyncingCount] = useState(0);
+
+  useEffect(() => {
+    return subscribeSyncState(setSyncingCount);
+  }, []);
 
   useEffect(() => {
     const cleanupFns: Array<() => void> = [];
@@ -170,6 +175,7 @@ function App() {
           contentError,
           isPendingApproval,
           content,
+          syncingCount,
         )}
       </div>
       {settingsOverlay}
@@ -186,6 +192,7 @@ function renderContent(
   contentError: string | null,
   isPendingApproval: boolean,
   content: ResolvedContent | null,
+  syncingCount: number,
 ) {
   if (pairingInfo) {
     return (
@@ -349,6 +356,17 @@ function renderContent(
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (syncingCount > 0) {
+    return (
+      <LoadingScreen
+        title="Đang tải dữ liệu phương tiện"
+        subtitle={`Vui lòng chờ trong giây lát (${syncingCount} tệp còn lại)...`}
+        accentColor="#4f8cff"
+        logoUrl={LOGO_URL}
+      />
     );
   }
 
