@@ -58,7 +58,6 @@ export interface NativePlatform {
   lookupMedia(media: MediaRef): Promise<CachedMedia | null>;
   downloadMedia(media: MediaRef): Promise<string>;
   clearMediaCache(): Promise<void>;
-  /** Optional: remove a single corrupt cache entry. */
   invalidateMedia?(mediaId: string): Promise<void>;
   screenshot(): Promise<string>;
   reboot(): Promise<void>;

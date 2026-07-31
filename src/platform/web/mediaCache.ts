@@ -3,7 +3,7 @@ import type { MediaRef } from "../types";
 
 const DB_NAME = "signage-media-cache";
 const STORE_NAME = "media-files";
-const DEFAULT_MAX_BYTES = 512 * 1024 * 1024; // 512 MiB browser
+const DEFAULT_MAX_BYTES = 512 * 1024 * 1024;
 
 interface CachedMediaRecord {
   mediaId: string;
@@ -50,7 +50,8 @@ async function evictIfNeeded(db: IDBPDatabase, needed: number) {
 
   all.sort(
     (a, b) =>
-      (a.lastAccessedAt || a.cachedAt || 0) - (b.lastAccessedAt || b.cachedAt || 0),
+      (a.lastAccessedAt || a.cachedAt || 0) -
+      (b.lastAccessedAt || b.cachedAt || 0),
   );
 
   for (const record of all) {

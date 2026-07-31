@@ -6,6 +6,11 @@ import type {
   NativePlatform,
   UpdatePayload,
 } from "../types";
+import {
+  clearAndroidMediaBlobs,
+  hydrateAndroidMediaUrl,
+  revokeAndroidMediaBlob,
+} from "./blobHydrate";
 import { invokeNative, parseJsonSafely, type AndroidBridge } from "./bridge";
 
 function emptyToUndefined(value?: string): string | undefined {
@@ -13,7 +18,6 @@ function emptyToUndefined(value?: string): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-/** Only reject true emulator/dev hosts — appassets.androidplatform.net is valid. */
 function isDevInternalUrl(urlString: string): boolean {
   if (!urlString) return true;
   try {
@@ -25,6 +29,24 @@ function isDevInternalUrl(urlString: string): boolean {
     );
   } catch {
     return false;
+  }
+}
+
+async function toPlayableUrl(
+  mediaId: string,
+  diskUrl: string,
+): Promise<string> {
+  if (isDevInternalUrl(diskUrl)) {
+    throw new Error(`URL nội bộ không hợp lệ: ${diskUrl}`);
+  }
+  try {
+    return await hydrateAndroidMediaUrl(mediaId, diskUrl);
+  } catch (err) {
+    console.warn(
+      `[AndroidPlatform] Blob hydrate thất bại cho ${mediaId}, dùng URL disk:`,
+      err,
+    );
+    return diskUrl;
   }
 }
 
@@ -73,48 +95,44 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
         const raw = await invokeNative(bridge, "lookupMedia", media, 30_000);
         const result = parseJsonSafely<CachedMedia | null>(raw, null);
 
-        if (result?.url && isDevInternalUrl(result.url)) {
+        if (!result?.url) return null;
+        if (isDevInternalUrl(result.url)) {
           console.warn(
-            `[AndroidPlatform] Cache URL dev nội bộ: ${result.url}, bỏ qua entry (không xóa toàn bộ cache)`,
+            `[AndroidPlatform] Cache URL dev nội bộ: ${result.url}, bỏ qua entry`,
           );
           return null;
         }
 
-        return result;
+        const playable = await toPlayableUrl(media.id, result.url);
+        return {
+          url: playable,
+          checksumMatches: result.checksumMatches,
+        };
       } catch (error) {
         console.error("[AndroidPlatform] lookupMedia error:", error);
         return null;
       }
     },
 
-    downloadMedia(media: MediaRef): Promise<string> {
-      return invokeNative(bridge, "downloadMedia", media)
-        .then((url: string) => {
-          if (isDevInternalUrl(url)) {
-            console.error(
-              `[AndroidPlatform] downloadMedia trả về URL không hợp lệ: ${url}`,
-            );
-            throw new Error(`Download media returned invalid URL: ${url}`);
-          }
-          return url;
-        })
-        .catch((error) => {
-          console.error("[AndroidPlatform] downloadMedia error:", error);
-          throw error instanceof Error
-            ? error
-            : new Error(String(error));
-        });
+    async downloadMedia(media: MediaRef): Promise<string> {
+      const diskUrl = await invokeNative(bridge, "downloadMedia", media);
+      if (isDevInternalUrl(diskUrl)) {
+        throw new Error(`Download media returned invalid URL: ${diskUrl}`);
+      }
+      return toPlayableUrl(media.id, diskUrl);
     },
 
     async clearMediaCache(): Promise<void> {
+      clearAndroidMediaBlobs();
       await invokeNative(bridge, "clearMediaCache", {}, 60_000);
     },
 
     async invalidateMedia(mediaId: string): Promise<void> {
+      revokeAndroidMediaBlob(mediaId);
       try {
         await invokeNative(bridge, "invalidateMedia", { id: mediaId }, 30_000);
       } catch (error) {
-        console.warn("[AndroidPlatform] invalidateMedia failed:", error);
+        console.warn("[AndroidPlatform] invalidateMedia native:", error);
       }
     },
 

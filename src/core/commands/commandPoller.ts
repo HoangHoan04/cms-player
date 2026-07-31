@@ -6,11 +6,11 @@ import { getRuntimeConfig } from "../config/runtimeConfig";
 import { requestForceSync } from "../content/forceSync";
 import { postReliable } from "../offline/outbox";
 import { setAppVolume } from "../playback/volume";
+import { disconnectDeviceSocket, initDeviceSocket } from "../socket/socket";
 import { clearMediaCache } from "../sync/mediaSync";
 import { checkForUpdate } from "../update/updateChecker";
 import { formatApiError } from "../util/formatApiError";
 import { uploadScreenshot } from "./screenshot";
-import { initDeviceSocket, disconnectDeviceSocket } from "../socket/socket";
 
 const DISRUPTIVE_COMMAND_MAX_AGE_MS = 30 * 60_000;
 
@@ -158,14 +158,17 @@ function markCommandExecuted(id: string) {
 
 export async function executeCommand(command: DeviceCommand): Promise<void> {
   if (activeCommandIds.has(command.id) || executedCommandIds.has(command.id)) {
-    console.warn(`[commands] Bỏ qua lệnh trùng lặp hoặc đang thực thi: ${command.commandType} (ID: ${command.id})`);
+    console.warn(
+      `[commands] Bỏ qua lệnh trùng lặp hoặc đang thực thi: ${command.commandType} (ID: ${command.id})`,
+    );
     return;
   }
 
-  // Mark immediately (before any await) so socket + poll cannot double-run SYNC.
   activeCommandIds.add(command.id);
   markCommandExecuted(command.id);
-  console.log(`[commands] Bắt đầu thực thi lệnh: ${command.commandType} (ID: ${command.id})`);
+  console.log(
+    `[commands] Bắt đầu thực thi lệnh: ${command.commandType} (ID: ${command.id})`,
+  );
   const handler = handlers[command.commandType];
 
   const finish = (status: "ACKED" | "FAILED", errReason?: string) => {
@@ -184,7 +187,9 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
     const age = staleAgeMs(command);
     if (age != null) {
       const minutes = Math.round(age / 60_000);
-      console.warn(`[commands] Bỏ qua lệnh quá hạn: ${command.commandType} (tuổi: ${minutes} phút)`);
+      console.warn(
+        `[commands] Bỏ qua lệnh quá hạn: ${command.commandType} (tuổi: ${minutes} phút)`,
+      );
       await finish(
         "FAILED",
         `Bỏ qua lệnh "${command.commandType}" vì đã chờ ${minutes} phút, quá hạn ${DISRUPTIVE_COMMAND_MAX_AGE_MS / 60_000} phút. Gửi lại nếu vẫn cần.`,
@@ -194,15 +199,22 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
   }
 
   if (handler.ackBeforeRun) {
-    console.log(`[commands] Phản hồi ACKED trước khi chạy cho lệnh: ${command.commandType}`);
+    console.log(
+      `[commands] Phản hồi ACKED trước khi chạy cho lệnh: ${command.commandType}`,
+    );
     await ackCommand(command.id, "ACKED");
     try {
       await handler.run(command);
-      console.log(`[commands] Thực thi lệnh thành công (ack trước): ${command.commandType}`);
+      console.log(
+        `[commands] Thực thi lệnh thành công (ack trước): ${command.commandType}`,
+      );
       activeCommandIds.delete(command.id);
       markCommandExecuted(command.id);
     } catch (err) {
-      console.error(`[commands] Lệnh thất bại (ack trước): ${command.commandType} - Lỗi:`, err);
+      console.error(
+        `[commands] Lệnh thất bại (ack trước): ${command.commandType} - Lỗi:`,
+        err,
+      );
       await finish("FAILED", (err as Error).message);
     }
     return;
@@ -213,7 +225,10 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
     await finish("ACKED");
     console.log(`[commands] Thực thi lệnh thành công: ${command.commandType}`);
   } catch (err) {
-    console.error(`[commands] Lệnh thất bại: ${command.commandType} - Lỗi:`, err);
+    console.error(
+      `[commands] Lệnh thất bại: ${command.commandType} - Lỗi:`,
+      err,
+    );
     await finish("FAILED", (err as Error).message);
   }
 }
@@ -251,19 +266,21 @@ export function startCommandPollerLoop(
 
   void poll();
   const timer = setInterval(() => void poll(), period);
-  
-  // Khởi tạo socket thức tỉnh, khi nhận tín hiệu sẽ gọi trực tiếp hàm poll hoặc thực thi lệnh socket trực tiếp
+
   initDeviceSocket(
     poll,
     async (cmd) => {
       try {
         await executeCommand(cmd);
       } catch (err) {
-        console.error("[commands] Thực thi lệnh trực tiếp từ socket thất bại:", err);
+        console.error(
+          "[commands] Thực thi lệnh trực tiếp từ socket thất bại:",
+          err,
+        );
       }
     },
     undefined,
-    onDeviceActivated
+    onDeviceActivated,
   );
 
   return () => {

@@ -9,8 +9,6 @@ interface State {
   hasError: boolean;
 }
 
-// dnvbownv
-
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);

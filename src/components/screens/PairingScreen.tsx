@@ -54,10 +54,12 @@ export function PairingScreen({
           justifyContent: "center",
           height: "100vh",
           color: "#fff",
-          background: "radial-gradient(circle at center, #1e1e24 0%, #111115 100%)",
+          background:
+            "radial-gradient(circle at center, #1e1e24 0%, #111115 100%)",
           padding: 24,
           textAlign: "center",
-          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          fontFamily:
+            'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         }}
       >
         <style>{`
@@ -92,7 +94,6 @@ export function PairingScreen({
         </div>
 
         {showExpired ? (
-          // Expired state UI
           <div
             style={{
               display: "flex",
@@ -135,7 +136,8 @@ export function PairingScreen({
                 lineHeight: "1.5",
               }}
             >
-              Thời gian kết nối thiết bị đã hết hiệu lực. Vui lòng bấm nút dưới đây để nhận mã ghép nối mới.
+              Thời gian kết nối thiết bị đã hết hiệu lực. Vui lòng bấm nút dưới
+              đây để nhận mã ghép nối mới.
             </p>
             <button
               onClick={onResend}
@@ -157,7 +159,6 @@ export function PairingScreen({
             </button>
           </div>
         ) : (
-          // Active state UI
           <>
             <div
               style={{
@@ -184,7 +185,8 @@ export function PairingScreen({
                     fontWeight: 700,
                     color: "#ffffff",
                     textTransform: "uppercase",
-                    boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.1)",
+                    boxShadow:
+                      "0 4px 20px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.1)",
                     textShadow: "0 0 12px rgba(255, 255, 255, 0.4)",
                   }}
                 >
@@ -193,7 +195,6 @@ export function PairingScreen({
               ))}
             </div>
 
-            {/* Countdown text display */}
             <div
               style={{
                 fontSize: 14,
@@ -216,7 +217,8 @@ export function PairingScreen({
                   fontFamily: "monospace",
                   fontSize: "16px",
                   fontWeight: 700,
-                  animation: secondsLeft <= 30 ? "text-glow 1s infinite" : "none",
+                  animation:
+                    secondsLeft <= 30 ? "text-glow 1s infinite" : "none",
                 }}
               >
                 {formatTime(secondsLeft)}
@@ -236,9 +238,10 @@ export function PairingScreen({
                 marginBottom: 24,
               }}
             >
-              Nhập mã này vào <span style={{ color: "#fff", fontWeight: 500 }}>CMS Admin</span> →{" "}
-              <span style={{ color: "#fff", fontWeight: 500 }}>Thiết bị</span> →{" "}
-              <span style={{ color: "#fff", fontWeight: 500 }}>Ghép nối</span>
+              Nhập mã này vào{" "}
+              <span style={{ color: "#fff", fontWeight: 500 }}>CMS Admin</span>{" "}
+              → <span style={{ color: "#fff", fontWeight: 500 }}>Thiết bị</span>{" "}
+              → <span style={{ color: "#fff", fontWeight: 500 }}>Ghép nối</span>
             </div>
           </>
         )}

@@ -1,10 +1,10 @@
 import { useEffect } from "react";
+import bgImg from "../../assets/images/bg.jpg";
 import homeLayer1 from "../../assets/images/home-layer-1_v2.webp";
 import homeLayer2 from "../../assets/images/home-layer-2_v2.webp";
 import homeLayer3 from "../../assets/images/home-layer-3_v2.webp";
 import homeLayer4 from "../../assets/images/home-layer-4_v2.webp";
 import homeLayer5 from "../../assets/images/home-layer-5_v2.webp";
-import bgImg from "../../assets/images/bg.jpg";
 
 export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
   useEffect(() => {
@@ -82,7 +82,6 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
         }
       `}</style>
 
-      {/* Background Image */}
       <img
         src={bgImg}
         alt="Background"
@@ -97,7 +96,6 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
         }}
       />
 
-      {/* Decorative Orbs */}
       <div
         style={{
           position: "absolute",
@@ -106,7 +104,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
           width: "50vmin",
           height: "50vmin",
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)",
+          background:
+            "radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)",
           filter: "blur(50px)",
           zIndex: 1,
         }}
@@ -119,13 +118,13 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
           width: "50vmin",
           height: "50vmin",
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(168,85,247,0.15) 0%, transparent 70%)",
+          background:
+            "radial-gradient(circle, rgba(168,85,247,0.15) 0%, transparent 70%)",
           filter: "blur(50px)",
           zIndex: 1,
         }}
       />
 
-      {/* Layer Animation Container */}
       <div
         style={{
           position: "relative",
@@ -150,7 +149,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
             height: "100%",
             objectFit: "contain",
             zIndex: 10,
-            animation: "fly-in-l1 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l1 6s ease-in-out infinite 1.5s",
+            animation:
+              "fly-in-l1 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l1 6s ease-in-out infinite 1.5s",
           }}
         />
         <img
@@ -163,7 +163,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
             height: "100%",
             objectFit: "contain",
             zIndex: 20,
-            animation: "fly-in-l2 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l2 7s ease-in-out infinite 1.5s",
+            animation:
+              "fly-in-l2 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l2 7s ease-in-out infinite 1.5s",
           }}
         />
         <img
@@ -176,7 +177,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
             height: "100%",
             objectFit: "contain",
             zIndex: 30,
-            animation: "fly-in-l3 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l3 8s ease-in-out infinite 1.5s",
+            animation:
+              "fly-in-l3 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l3 8s ease-in-out infinite 1.5s",
           }}
         />
         <img
@@ -189,7 +191,8 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
             height: "100%",
             objectFit: "contain",
             zIndex: 40,
-            animation: "fly-in-l4 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l4 9s ease-in-out infinite 1.5s",
+            animation:
+              "fly-in-l4 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l4 9s ease-in-out infinite 1.5s",
           }}
         />
         <img
@@ -202,18 +205,19 @@ export function WelcomeScreen({ onFinished }: { onFinished: () => void }) {
             height: "100%",
             objectFit: "contain",
             zIndex: 50,
-            animation: "fly-in-l5 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l5 10s ease-in-out infinite 1.5s",
+            animation:
+              "fly-in-l5 1.5s cubic-bezier(0.25, 1, 0.5, 1) forwards, float-l5 10s ease-in-out infinite 1.5s",
           }}
         />
       </div>
 
-      {/* Greeting Text */}
       <div
         style={{
           position: "relative",
           zIndex: 3,
           textAlign: "center",
-          animation: "fade-in-text 1.2s cubic-bezier(0.25, 1, 0.5, 1) 1.6s forwards",
+          animation:
+            "fade-in-text 1.2s cubic-bezier(0.25, 1, 0.5, 1) 1.6s forwards",
           opacity: 0,
           marginTop: "2vmin",
         }}
