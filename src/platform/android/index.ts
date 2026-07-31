@@ -110,6 +110,14 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
       await invokeNative(bridge, "clearMediaCache", {}, 60_000);
     },
 
+    async invalidateMedia(mediaId: string): Promise<void> {
+      try {
+        await invokeNative(bridge, "invalidateMedia", { id: mediaId }, 30_000);
+      } catch (error) {
+        console.warn("[AndroidPlatform] invalidateMedia failed:", error);
+      }
+    },
+
     screenshot(): Promise<string> {
       return invokeNative(bridge, "screenshot", {}, 30_000);
     },
