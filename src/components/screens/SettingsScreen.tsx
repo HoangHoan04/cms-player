@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { apiClient } from "../../api/client";
 import {
   clearStoredCredentials,
@@ -59,7 +59,6 @@ export function SettingsScreen({
   const pinInputRef = useRef<HTMLInputElement>(null);
   const apiInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto focus PIN input on mount/lock
   useEffect(() => {
     if (!unlocked) {
       const timer = setTimeout(() => {
@@ -69,7 +68,6 @@ export function SettingsScreen({
     }
   }, [unlocked]);
 
-  // Auto focus API input on unlock
   useEffect(() => {
     if (unlocked && activeTab === "config") {
       const timer = setTimeout(() => {
@@ -350,7 +348,8 @@ export function SettingsScreen({
                 return (
                   <>
                     <p style={styles.emptyText}>
-                      Không có lịch trình phát nào được áp dụng cho thiết bị này.
+                      Không có lịch trình phát nào được áp dụng cho thiết bị
+                      này.
                     </p>
                     <div style={{ ...styles.row, marginTop: 20 }}>
                       <button style={styles.button} onClick={onClose}>
@@ -689,20 +688,20 @@ const styles = {
     overflowY: "auto",
     animation: "slide-in-right 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards",
   },
-  heading: { 
-    margin: "0 0 8px", 
-    fontSize: "clamp(18px, 3.5vmin, 26px)", 
-    fontWeight: 600 
+  heading: {
+    margin: "0 0 8px",
+    fontSize: "clamp(18px, 3.5vmin, 26px)",
+    fontWeight: 600,
   },
-  hint: { 
-    margin: "4px 0 16px", 
-    color: "rgba(255,255,255,0.5)", 
-    fontSize: "clamp(11px, 2.2vmin, 15px)" 
+  hint: {
+    margin: "4px 0 16px",
+    color: "rgba(255,255,255,0.5)",
+    fontSize: "clamp(11px, 2.2vmin, 15px)",
   },
-  error: { 
-    margin: "12px 0 0", 
-    color: "#ff6b6b", 
-    fontSize: "clamp(11px, 2.2vmin, 15px)" 
+  error: {
+    margin: "12px 0 0",
+    color: "#ff6b6b",
+    fontSize: "clamp(11px, 2.2vmin, 15px)",
   },
   label: {
     display: "block",
@@ -723,11 +722,11 @@ const styles = {
     outline: "none",
     boxSizing: "border-box",
   },
-  row: { 
-    display: "flex", 
-    gap: "clamp(6px, 1.5vmin, 14px)", 
-    marginBottom: 12, 
-    flexWrap: "wrap" 
+  row: {
+    display: "flex",
+    gap: "clamp(6px, 1.5vmin, 14px)",
+    marginBottom: 12,
+    flexWrap: "wrap",
   },
   button: {
     flex: "1 1 120px",

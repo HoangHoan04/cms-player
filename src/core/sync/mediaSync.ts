@@ -36,14 +36,12 @@ function toMediaRef(media: Media): MediaRef {
 }
 
 const inFlight = new Map<string, Promise<string>>();
-/** Serialize downloads on constrained platforms (Android). */
 let downloadChain: Promise<void> = Promise.resolve();
 
 export function isOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine !== false;
 }
 
-/** Dev / emulator internal hosts that must never be used as media sources. */
 export function isDevInternalUrl(urlString: string): boolean {
   if (!urlString) return false;
   try {
@@ -58,10 +56,12 @@ export function isDevInternalUrl(urlString: string): boolean {
   }
 }
 
-/** Android local cache URLs (WebViewAssetLoader https host or content:// provider). */
 export function isAndroidCachedMediaUrl(urlString: string): boolean {
   if (!urlString) return false;
-  if (urlString.startsWith("content://") && urlString.includes(".mediacache/")) {
+  if (
+    urlString.startsWith("content://") &&
+    urlString.includes(".mediacache/")
+  ) {
     return true;
   }
   try {
@@ -72,8 +72,9 @@ export function isAndroidCachedMediaUrl(urlString: string): boolean {
     );
   } catch {
     return (
-      urlString.startsWith("https://appassets.androidplatform.net/cms-media/") ||
-      urlString.startsWith("appassets://")
+      urlString.startsWith(
+        "https://appassets.androidplatform.net/cms-media/",
+      ) || urlString.startsWith("appassets://")
     );
   }
 }
@@ -81,7 +82,8 @@ export function isAndroidCachedMediaUrl(urlString: string): boolean {
 export function isElectronCachedMediaUrl(urlString: string): boolean {
   return (
     !!urlString &&
-    (urlString.startsWith("cms-media://") || urlString.startsWith("appassets://"))
+    (urlString.startsWith("cms-media://") ||
+      urlString.startsWith("appassets://"))
   );
 }
 
@@ -93,7 +95,10 @@ export function isLocalCachedMediaUrl(urlString: string): boolean {
   );
 }
 
-/** Remote CDN / origin URL suitable for download or online playback. */
+export function isDeviceLocalPlayableUrl(urlString: string): boolean {
+  return isLocalCachedMediaUrl(urlString);
+}
+
 export function isValidRemoteMediaUrl(urlString: string): boolean {
   if (!urlString) return false;
   try {
@@ -107,7 +112,6 @@ export function isValidRemoteMediaUrl(urlString: string): boolean {
   }
 }
 
-/** @deprecated use isValidRemoteMediaUrl — kept for callers */
 export function isValidMediaUrl(urlString: string): boolean {
   return isValidRemoteMediaUrl(urlString);
 }
@@ -139,7 +143,10 @@ async function syncMedia(media: Media): Promise<string> {
       console.warn(
         `[mediaSync] Cache trả về URL dev nội bộ: ${cached.url}, bỏ qua entry`,
       );
-    } else if (isLocalCachedMediaUrl(cached.url) || isValidRemoteMediaUrl(cached.url)) {
+    } else if (
+      isLocalCachedMediaUrl(cached.url) ||
+      isValidRemoteMediaUrl(cached.url)
+    ) {
       return cached.url;
     }
   }
@@ -185,7 +192,6 @@ async function syncMedia(media: Media): Promise<string> {
       failedReason: `DOWNLOAD_FAILED: ${errorDetail}`,
     });
 
-    // Online fallback to CDN only when download fails
     if (isOnline() && isValidRemoteMediaUrl(media.fileUrl)) {
       console.warn(
         `[mediaSync] Download failed for ${media.id}: ${errorDetail}, using remote fileUrl`,
@@ -226,10 +232,7 @@ export function ensureMediaSynced(media: Media): Promise<string> {
   return task;
 }
 
-/** Prefetch a short window of upcoming media (non-blocking). */
-export async function prefetchPlaylistMedia(
-  mediaList: Media[],
-): Promise<void> {
+export async function prefetchPlaylistMedia(mediaList: Media[]): Promise<void> {
   const unique = new Map<string, Media>();
   for (const media of mediaList) {
     if (media?.id) unique.set(media.id, media);
@@ -239,9 +242,6 @@ export async function prefetchPlaylistMedia(
   );
 }
 
-/**
- * Warm cache for playlist: prioritize first 3 items, then the rest in background.
- */
 export async function preloadPlaylistMedia(mediaList: Media[]): Promise<void> {
   if (!mediaList.length) return;
 
@@ -268,7 +268,6 @@ export async function clearMediaCache(): Promise<void> {
   await getPlatform().clearMediaCache();
 }
 
-/** Drop one bad local cache entry (e.g. after early PIPELINE_ERROR_READ). */
 export async function invalidateCachedMedia(mediaId: string): Promise<void> {
   inFlight.delete(mediaId);
   notifySyncState();

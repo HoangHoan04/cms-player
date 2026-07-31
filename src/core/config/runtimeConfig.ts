@@ -47,13 +47,10 @@ function shouldForceHttps(hostname: string): boolean {
 function normalizeBaseUrl(url: string): string {
   let trimmed = url.trim().replace(/\/+$/, "");
   if (!trimmed) return trimmed;
-
-  // Tự động sửa lỗi thiếu // sau protocol (ví dụ http:10.0.2.2 -> http://10.0.2.2)
   if (/^(https?):([^\/])/i.test(trimmed)) {
     trimmed = trimmed.replace(/^(https?):([^\/])/i, "$1://$2");
   }
 
-  // Auto-redirect localhost or 127.0.0.1 to 10.0.2.2 when running on Android emulator WebView
   const hasAndroidBridge = typeof (window as any).Android !== "undefined";
   if (hasAndroidBridge) {
     if (trimmed.includes("://localhost")) {
@@ -138,9 +135,6 @@ export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   const fromFile = await readConfigFile();
   const override = readOverride();
 
-  // Khi đang ở debug/dev (dựa trên cấu hình build APK debug/release)
-  // và override trỏ tới server production, ta tự động bỏ qua override đó
-  // để ưu tiên API local cấu hình trong .env.
   if (isAndroidDebug()) {
     if (
       override.apiBaseUrl &&

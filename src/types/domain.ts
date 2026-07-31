@@ -35,13 +35,11 @@ export interface Layout {
 export interface Media {
   id: string;
   fileUrl: string;
-  cloudinaryUrl?: string;
   fileType: EFileType;
   checksum?: string | null;
   fileName?: string;
   mimeType?: string;
   size?: number;
-  /** Duration in seconds (VIDEO/AUDIO). */
   duration?: number;
 }
 
@@ -134,7 +132,6 @@ export interface ResolvedContent {
   layout?: Layout;
   playlist?: ResolvedPlaylist;
   emergency?: ResolvedEmergency;
-  /** ISO timestamp when this resolve result should be rechecked (timeslot end / TTL). */
   validUntil?: string;
   queue?: Array<{
     id: string;

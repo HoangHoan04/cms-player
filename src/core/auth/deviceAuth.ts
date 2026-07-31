@@ -140,7 +140,6 @@ export class PairingTokenConsumedError extends Error {
   }
 }
 
-/** Thrown when a device has been paired but is waiting for admin activation. */
 export class DevicePendingActivationError extends Error {
   constructor() {
     super("DEVICE_PENDING_ACTIVATION");
@@ -168,11 +167,8 @@ export async function pollPairingStatus(
       storeCredentials(creds);
       return creds;
     }
-    // Token đã bị consumed bởi lần poll trước (race condition).
-    // Nếu localStorage đã có credentials hợp lệ → dùng luôn.
     const stored = getStoredCredentials();
     if (stored) return stored;
-    // Không còn token → throw sentinel để thoát khỏi vòng poll.
     throw new PairingTokenConsumedError();
   }
 
@@ -201,7 +197,7 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
   }
 }
 
-import { initDeviceSocket, disconnectDeviceSocket } from "../socket/socket";
+import { disconnectDeviceSocket, initDeviceSocket } from "../socket/socket";
 
 function waitForPairingCompletion(
   code: string,
@@ -247,11 +243,10 @@ function waitForPairingCompletion(
       }
     };
 
-    // Connect socket using deviceHintCode to listen for real-time pairing success
     initDeviceSocket(
       () => {},
       async () => {},
-      onSocketPaired
+      onSocketPaired,
     );
 
     const interval = setInterval(async () => {
@@ -287,7 +282,13 @@ export async function ensureDevicePaired(
 
   try {
     const { code, expiresAt, ttlSec = 300 } = await requestPairingCode();
-    return await waitForPairingCompletion(code, expiresAt, ttlSec, onShowCode, signal);
+    return await waitForPairingCompletion(
+      code,
+      expiresAt,
+      ttlSec,
+      onShowCode,
+      signal,
+    );
   } catch (err) {
     if (err instanceof DevicePendingActivationError) {
       throw err;

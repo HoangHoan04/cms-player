@@ -9,22 +9,24 @@ export async function captureScreenshotFromDom(): Promise<string> {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  Array.from(document.querySelectorAll("video, img, canvas")).forEach((node) => {
-    const rect = node.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+  Array.from(document.querySelectorAll("video, img, canvas")).forEach(
+    (node) => {
+      const rect = node.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
 
-    try {
-      if (node instanceof HTMLVideoElement && node.readyState >= 2) {
-        ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
-      } else if (node instanceof HTMLImageElement && node.complete) {
-        ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
-      } else if (node instanceof HTMLCanvasElement) {
-        ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
+      try {
+        if (node instanceof HTMLVideoElement && node.readyState >= 2) {
+          ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
+        } else if (node instanceof HTMLImageElement && node.complete) {
+          ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
+        } else if (node instanceof HTMLCanvasElement) {
+          ctx.drawImage(node, rect.x, rect.y, rect.width, rect.height);
+        }
+      } catch {
+        //! Media cross-origin làm canvas bị "tainted", bỏ qua node đó
       }
-    } catch {
-      //! Media cross-origin làm canvas bị "tainted", bỏ qua node đó
-    }
-  });
+    },
+  );
 
   return canvas.toDataURL("image/png");
 }

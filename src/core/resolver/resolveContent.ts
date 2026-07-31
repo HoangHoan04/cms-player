@@ -5,9 +5,6 @@ import { getStoredCredentials } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
 import { extractApiErrorCode, formatApiError } from "../util/formatApiError";
 
-/**
- * Error giữ lại errorCode từ server — dùng để map logic mà không phụ thuộc vào nội dung message.
- */
 export class ApiError extends Error {
   readonly errorCode: string | null;
   constructor(message: string, errorCode: string | null = null) {
@@ -22,7 +19,8 @@ export function contentSignature(content: ResolvedContent): string {
     return JSON.stringify({
       type: content.type,
       id: content.emergency?.id ?? null,
-      mediaId: content.emergency?.mediaId ?? content.emergency?.media?.id ?? null,
+      mediaId:
+        content.emergency?.mediaId ?? content.emergency?.media?.id ?? null,
       validUntil: content.validUntil ?? null,
     });
   }
@@ -122,7 +120,6 @@ export function startContentResolverLoop(
     const at = Date.parse(content.validUntil);
     if (Number.isNaN(at)) return;
     const delay = Math.max(1_000, at - Date.now() + 500);
-    // Cap to avoid huge timers; poll loop still covers long slots
     const capped = Math.min(delay, 6 * 60 * 60 * 1000);
     validUntilTimer = setTimeout(() => {
       void tick(true);

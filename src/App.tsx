@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { EmergencyScreen } from "./components/screens/EmergencyScreen";
 import { EmptyContentScreen } from "./components/screens/EmptyContentScreen";
 import { LoadingScreen } from "./components/screens/LoadingScreen";
+import { PairingScreen } from "./components/screens/PairingScreen";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
 import { WelcomeScreen } from "./components/screens/WelcomeScreen";
-import { PairingScreen } from "./components/screens/PairingScreen";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
@@ -16,7 +16,10 @@ import { startOutboxFlushLoop } from "./core/offline/outbox";
 import { startVolumeManager } from "./core/playback/volume";
 import { startContentResolverLoop } from "./core/resolver/resolveContent";
 import { useSettingsGate } from "./core/settings/useSettingsGate";
-import { preloadPlaylistMedia, subscribeSyncState } from "./core/sync/mediaSync";
+import {
+  preloadPlaylistMedia,
+  subscribeSyncState,
+} from "./core/sync/mediaSync";
 import { startUpdateCheckLoop } from "./core/update/updateChecker";
 import { isPendingActivationError } from "./core/util/formatApiError";
 import type { ResolvedContent } from "./types/domain";
@@ -26,7 +29,11 @@ const LOGO_URL = `${import.meta.env.BASE_URL}favicon.png`;
 
 function App() {
   const [showWelcome, setShowWelcome] = useState(true);
-  const [pairingInfo, setPairingInfo] = useState<{ code: string; expiresAt: string; ttlSec: number } | null>(null);
+  const [pairingInfo, setPairingInfo] = useState<{
+    code: string;
+    expiresAt: string;
+    ttlSec: number;
+  } | null>(null);
   const [pairingExpired, setPairingExpired] = useState(false);
   const [pairingTrigger, setPairingTrigger] = useState(0);
   const [startupError, setStartupError] = useState<string | null>(null);
@@ -81,7 +88,6 @@ function App() {
             setCurrentLayoutInfo(null);
           }
 
-          // Non-blocking warm cache — ZonePlayer already resolves current item.
           if (resolved.type === EContentType.PLAYLIST && resolved.playlist) {
             void preloadPlaylistMedia(
               resolved.playlist.items.map((item) => item.media),
@@ -129,7 +135,6 @@ function App() {
       if (errMsg.includes("hết hạn")) {
         setPairingExpired(true);
       } else if (isPendingActivationError(err)) {
-        // Thiết bị đã được kết nối nhưng chờ admin kích hoạt
         setPairingInfo(null);
         setIsPendingApproval(true);
       } else {
@@ -166,7 +171,13 @@ function App() {
 
   return (
     <>
-      <div style={{ display: settings.isOpen ? "none" : "block", width: "100%", height: "100%" }}>
+      <div
+        style={{
+          display: settings.isOpen ? "none" : "block",
+          width: "100%",
+          height: "100%",
+        }}
+      >
         {renderContent(
           pairingInfo,
           pairingExpired,
@@ -180,7 +191,6 @@ function App() {
       </div>
       {settingsOverlay}
 
-      {/* Floating Sync Overlay */}
       {syncingCount > 0 && (
         <div
           style={{
@@ -280,8 +290,8 @@ function renderContent(
           {startupError}
         </div>
         <div style={{ fontSize: 14, opacity: 0.6 }}>
-          Mở cấu hình bằng Ctrl+Alt+Shift+S, kiểm tra URL API (phải có HTTPS
-          nếu admin dùng HTTPS), rồi bấm &quot;Lưu và khởi động lại&quot;.
+          Mở cấu hình bằng Ctrl+Alt+Shift+S, kiểm tra URL API (phải có HTTPS nếu
+          admin dùng HTTPS), rồi bấm &quot;Lưu và khởi động lại&quot;.
         </div>
       </div>
     );
