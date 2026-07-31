@@ -133,8 +133,6 @@ export async function requestPairingCode(): Promise<{
 }
 
 import { EPairingStatus } from "../../types/enums";
-
-/** Sentinel error: pairing was completed but token already consumed (race condition). */
 export class PairingTokenConsumedError extends Error {
   constructor() {
     super("PAIRING_TOKEN_CONSUMED");
@@ -203,7 +201,7 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
   }
 }
 
-import { initDeviceSocket, disconnectDeviceSocket } from "../socket/socket";
+import { initDeviceSocket } from "../socket/socket";
 
 function waitForPairingCompletion(
   code: string,
@@ -236,7 +234,7 @@ function waitForPairingCompletion(
     initDeviceSocket(
       () => {},
       async () => {},
-      onSocketPaired
+      onSocketPaired,
     );
 
     const interval = setInterval(async () => {
