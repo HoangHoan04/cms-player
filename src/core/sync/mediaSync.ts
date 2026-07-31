@@ -85,12 +85,32 @@ async function syncMedia(media: Media): Promise<string> {
   }
 }
 
+type SyncListener = (count: number) => void;
+const listeners = new Set<SyncListener>();
+
+export function subscribeSyncState(listener: SyncListener): () => void {
+  listeners.add(listener);
+  listener(inFlight.size);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifySyncState() {
+  const count = inFlight.size;
+  listeners.forEach((l) => l(count));
+}
+
 export function ensureMediaSynced(media: Media): Promise<string> {
   const existing = inFlight.get(media.id);
   if (existing) return existing;
 
-  const task = syncMedia(media).finally(() => inFlight.delete(media.id));
+  const task = syncMedia(media).finally(() => {
+    inFlight.delete(media.id);
+    notifySyncState();
+  });
   inFlight.set(media.id, task);
+  notifySyncState();
   return task;
 }
 

@@ -160,6 +160,20 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           onEnded={() => goToNextItem(false)}
           onError={(e) => {
             const videoElement = e.currentTarget;
+
+            // Fallback to remote URL if local appassets file cannot be read or is missing
+            const isLocalUrl =
+              mediaUrl &&
+              (mediaUrl.includes("appassets.androidplatform.net") ||
+                mediaUrl.startsWith("appassets://"));
+            if (isLocalUrl && currentItem.media.fileUrl && mediaUrl !== currentItem.media.fileUrl) {
+              console.warn(
+                `[ZonePlayer] Lỗi video local (${currentItem.media.id}). Thử fallback sang fileUrl từ xa: ${currentItem.media.fileUrl}`,
+              );
+              setResolved({ itemId: currentItem.id, url: currentItem.media.fileUrl });
+              return;
+            }
+
             let errorMsg = "Lỗi phát video không xác định";
             if (videoElement.error) {
               switch (videoElement.error.code) {
