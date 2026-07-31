@@ -42,6 +42,7 @@ function App() {
   useEffect(() => {
     const cleanupFns: Array<() => void> = [];
     let disposed = false;
+    const abortController = new AbortController();
 
     (async () => {
       cleanupFns.push(startVolumeManager());
@@ -55,7 +56,7 @@ function App() {
 
       await ensureDevicePaired((code, expiresAt, ttlSec) => {
         setPairingInfo({ code, expiresAt, ttlSec: ttlSec || 300 });
-      });
+      }, abortController.signal);
       if (disposed) return;
       setPairingInfo(null);
       setIsBooting(false);
@@ -115,25 +116,25 @@ function App() {
       );
       cleanupFns.push(startUpdateCheckLoop());
     })().catch((err) => {
+      if (err?.message === "ABORTED" || disposed) return;
       console.error("[app] Khởi động thất bại:", err);
-      if (!disposed) {
-        setIsBooting(false);
-        const errMsg = err?.message || "";
-        if (errMsg.includes("hết hạn")) {
-          setPairingExpired(true);
-        } else if (isPendingActivationError(err)) {
-          // Thiết bị đã được kết nối nhưng chờ admin kích hoạt
-          setPairingInfo(null);
-          setIsPendingApproval(true);
-        } else {
-          setPairingInfo(null);
-          setStartupError(errMsg);
-        }
+      setIsBooting(false);
+      const errMsg = err?.message || "";
+      if (errMsg.includes("hết hạn")) {
+        setPairingExpired(true);
+      } else if (isPendingActivationError(err)) {
+        // Thiết bị đã được kết nối nhưng chờ admin kích hoạt
+        setPairingInfo(null);
+        setIsPendingApproval(true);
+      } else {
+        setPairingInfo(null);
+        setStartupError(errMsg);
       }
     });
 
     return () => {
       disposed = true;
+      abortController.abort();
       cleanupFns.forEach((fn) => fn());
     };
   }, [pairingTrigger]);
