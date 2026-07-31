@@ -103,12 +103,23 @@ function formatPairingError(err: unknown): string {
   return (err as Error).message || "Không rõ nguyên nhân";
 }
 
+const HINT_CODE_KEY = "signage_device_hint_code";
+
+export function getOrGenerateDeviceHintCode(): string {
+  let code = localStorage.getItem(HINT_CODE_KEY);
+  if (!code) {
+    code = randomUUID();
+    localStorage.setItem(HINT_CODE_KEY, code);
+  }
+  return code;
+}
+
 export async function requestPairingCode(): Promise<{
   code: string;
   expiresAt: string;
   ttlSec?: number;
 }> {
-  const deviceHintCode = randomUUID();
+  const deviceHintCode = getOrGenerateDeviceHintCode();
   const osType = await getOsType();
   const { data } = await apiClient.post("/player/device/pairing/request", {
     deviceHintCode,
@@ -192,6 +203,8 @@ async function tryReuseStoredCredentials(): Promise<DeviceCredentials | null> {
   }
 }
 
+import { initDeviceSocket, disconnectDeviceSocket } from "../socket/socket";
+
 function waitForPairingCompletion(
   code: string,
   expiresAt: string,
@@ -201,24 +214,45 @@ function waitForPairingCompletion(
   onShowCode(code, expiresAt, ttlSec);
 
   return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearInterval(interval);
+    };
+
+    const onSocketPaired = (creds: any) => {
+      cleanup();
+      if (creds && creds.accessToken) {
+        const deviceCreds: DeviceCredentials = {
+          deviceId: creds.deviceId,
+          accessToken: creds.accessToken,
+          refreshToken: creds.refreshToken,
+          tokenExpiresAt: creds.tokenExpiresAt,
+        };
+        storeCredentials(deviceCreds);
+        resolve(deviceCreds);
+      }
+    };
+
+    // Connect socket using deviceHintCode to listen for real-time pairing success
+    initDeviceSocket(
+      () => {},
+      async () => {},
+      onSocketPaired
+    );
+
     const interval = setInterval(async () => {
       try {
         const creds = await pollPairingStatus(code);
         if (creds) {
-          clearInterval(interval);
+          cleanup();
           resolve(creds);
         }
       } catch (err) {
-        clearInterval(interval);
+        cleanup();
         if (err instanceof PairingTokenConsumedError) {
-          // Thiết bị đã được kết nối nhưng token bị consume bởi lần poll trước.
-          // Tạo credentials stub để thoát khỏi màn hình pairing — resolver sẽ
-          // gặp lỗi 401 PENDING_ACTIVATION và hiển thị màn hình chờ duyệt.
           const stored = getStoredCredentials();
           if (stored) {
             resolve(stored);
           } else {
-            // Không có credentials → throw typed error để App nhận biết
             reject(new DevicePendingActivationError());
           }
         } else {
@@ -239,6 +273,9 @@ export async function ensureDevicePaired(
     const { code, expiresAt, ttlSec = 300 } = await requestPairingCode();
     return await waitForPairingCompletion(code, expiresAt, ttlSec, onShowCode);
   } catch (err) {
+    if (err instanceof DevicePendingActivationError) {
+      throw err;
+    }
     throw new Error(formatPairingError(err));
   }
 }

@@ -193,7 +193,10 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
   }
 }
 
-export function startCommandPollerLoop(intervalMs?: number): () => void {
+export function startCommandPollerLoop(
+  onDeviceActivated?: () => void,
+  intervalMs?: number,
+): () => void {
   const creds = getStoredCredentials();
   const deviceId = creds?.deviceId;
   if (!deviceId) {
@@ -225,13 +228,18 @@ export function startCommandPollerLoop(intervalMs?: number): () => void {
   const timer = setInterval(() => void poll(), period);
   
   // Khởi tạo socket thức tỉnh, khi nhận tín hiệu sẽ gọi trực tiếp hàm poll hoặc thực thi lệnh socket trực tiếp
-  initDeviceSocket(poll, async (cmd) => {
-    try {
-      await executeCommand(cmd);
-    } catch (err) {
-      console.error("[commands] Thực thi lệnh trực tiếp từ socket thất bại:", err);
-    }
-  });
+  initDeviceSocket(
+    poll,
+    async (cmd) => {
+      try {
+        await executeCommand(cmd);
+      } catch (err) {
+        console.error("[commands] Thực thi lệnh trực tiếp từ socket thất bại:", err);
+      }
+    },
+    undefined,
+    onDeviceActivated
+  );
 
   return () => {
     clearInterval(timer);
