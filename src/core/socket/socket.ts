@@ -1,10 +1,12 @@
 import { io, Socket } from "socket.io-client";
-import { getStoredCredentials } from "../auth/deviceAuth";
+import { getStoredCredentials, getOrGenerateDeviceHintCode } from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
 
 let socket: Socket | null = null;
 let newCommandCallback: (() => void) | null = null;
 let directCommandCallback: ((command: any) => Promise<void>) | null = null;
+let devicePairedCallback: ((credentials: any) => void) | null = null;
+let deviceActivatedCallback: (() => void) | null = null;
 
 function getSocketUrl(apiBaseUrl: string): string {
   return apiBaseUrl.replace(/\/api\/?$/i, "");
@@ -12,10 +14,14 @@ function getSocketUrl(apiBaseUrl: string): string {
 
 export function initDeviceSocket(
   onNewCommand: () => void,
-  onDirectCommand: (command: any) => Promise<void>
+  onDirectCommand: (command: any) => Promise<void>,
+  onDevicePaired?: (credentials: any) => void,
+  onDeviceActivated?: () => void
 ) {
   newCommandCallback = onNewCommand;
   directCommandCallback = onDirectCommand;
+  if (onDevicePaired) devicePairedCallback = onDevicePaired;
+  if (onDeviceActivated) deviceActivatedCallback = onDeviceActivated;
   
   if (socket) {
     socket.disconnect();
@@ -24,18 +30,22 @@ export function initDeviceSocket(
 
   const creds = getStoredCredentials();
   const deviceId = creds?.deviceId;
-  if (!deviceId) {
-    console.warn("[DeviceSocket] Không thể kết nối socket vì thiếu deviceId");
-    return;
+  const deviceHintCode = getOrGenerateDeviceHintCode();
+
+  const query: Record<string, string> = {};
+  if (deviceId) {
+    query.deviceId = deviceId;
+  } else if (deviceHintCode) {
+    query.deviceHintCode = deviceHintCode;
   }
 
   const apiBaseUrl = getRuntimeConfig().apiBaseUrl;
   const socketUrl = getSocketUrl(apiBaseUrl);
 
-  console.log(`[DeviceSocket] Đang kết nối tới ${socketUrl} với deviceId=${deviceId}`);
+  console.log(`[DeviceSocket] Đang kết nối tới ${socketUrl} với query:`, query);
 
   socket = io(socketUrl, {
-    query: { deviceId },
+    query,
     transports: ["websocket"],
     autoConnect: true,
     reconnection: true,
@@ -64,6 +74,20 @@ export function initDeviceSocket(
       }
     } else if (newCommandCallback) {
       newCommandCallback();
+    }
+  });
+
+  socket.on("device:paired", (data) => {
+    console.log("[DeviceSocket] Nhận sự kiện device:paired:", data);
+    if (devicePairedCallback) {
+      devicePairedCallback(data);
+    }
+  });
+
+  socket.on("device:activated", (data) => {
+    console.log("[DeviceSocket] Nhận sự kiện device:activated:", data);
+    if (deviceActivatedCallback) {
+      deviceActivatedCallback();
     }
   });
 }

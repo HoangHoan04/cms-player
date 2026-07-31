@@ -60,10 +60,6 @@ function App() {
       setPairingInfo(null);
       setIsBooting(false);
 
-      cleanupFns.push(startHeartbeatLoop());
-      cleanupFns.push(startCommandPollerLoop());
-      cleanupFns.push(startUpdateCheckLoop());
-
       const resolver = startContentResolverLoop(
         async (resolved) => {
           setContentError(null);
@@ -108,6 +104,16 @@ function App() {
       cleanupFns.push(resolver.stop);
       cleanupFns.push(registerForceSyncHandler(resolver.refresh));
       setOnRefreshContent(() => () => resolver.refresh());
+
+      cleanupFns.push(startHeartbeatLoop());
+      cleanupFns.push(
+        startCommandPollerLoop(() => {
+          console.log("[app] Thiết bị đã được kích hoạt realtime qua socket");
+          setIsPendingApproval(false);
+          void resolver.refresh();
+        }),
+      );
+      cleanupFns.push(startUpdateCheckLoop());
     })().catch((err) => {
       console.error("[app] Khởi động thất bại:", err);
       if (!disposed) {
