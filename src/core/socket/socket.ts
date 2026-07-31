@@ -1,5 +1,8 @@
 import { io, Socket } from "socket.io-client";
-import { getStoredCredentials, getOrGenerateDeviceHintCode } from "../auth/deviceAuth";
+import {
+  getOrGenerateDeviceHintCode,
+  getStoredCredentials,
+} from "../auth/deviceAuth";
 import { getRuntimeConfig } from "../config/runtimeConfig";
 
 let socket: Socket | null = null;
@@ -16,13 +19,13 @@ export function initDeviceSocket(
   onNewCommand: () => void,
   onDirectCommand: (command: any) => Promise<void>,
   onDevicePaired?: (credentials: any) => void,
-  onDeviceActivated?: () => void
+  onDeviceActivated?: () => void,
 ) {
   newCommandCallback = onNewCommand;
   directCommandCallback = onDirectCommand;
   if (onDevicePaired) devicePairedCallback = onDevicePaired;
   if (onDeviceActivated) deviceActivatedCallback = onDeviceActivated;
-  
+
   if (socket) {
     socket.disconnect();
     socket = null;
