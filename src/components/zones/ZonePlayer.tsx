@@ -4,20 +4,17 @@ import { reportProofOfPlay } from "../../core/proof/proofOfPlay";
 import {
   ensureMediaSynced,
   invalidateCachedMedia,
-  isAndroidCachedMediaUrl,
+  isLocalCachedMediaUrl,
   isOnline,
-  prefetchPlaylistMedia,
 } from "../../core/sync/mediaSync";
 import type { ResolvedPlaylistItem } from "../../types/domain";
 import { EFileType, EPopStatus } from "../../types/enums";
+import { DualVideo, recycleMediaEl } from "./DualVideo";
 
 interface ZonePlayerProps {
   items: ResolvedPlaylistItem[];
   playlistId?: string;
 }
-
-const BLACK_POSTER =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQABAf8C5Z8AAAAASUVORK5CYII=";
 
 function itemsSignature(items: ResolvedPlaylistItem[]): string {
   return items.map((i) => `${i.id}:${i.media.id}:${i.sortOrder}`).join("|");
@@ -29,6 +26,10 @@ function isAvType(type: string): boolean {
     type === EFileType.AUDIO ||
     type === EFileType.STREAM
   );
+}
+
+function isVideoType(type: string): boolean {
+  return type === EFileType.VIDEO || type === EFileType.STREAM;
 }
 
 function expectedDurationSec(item: ResolvedPlaylistItem): number {
@@ -59,14 +60,18 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   const itemsSigRef = useRef("");
   const itemsRef = useRef(items);
   const urlMapRef = useRef(urlMap);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   itemsRef.current = items;
   urlMapRef.current = urlMap;
 
   const safeIndex =
     items.length === 0 ? 0 : Math.min(currentIndex, items.length - 1);
   const currentItem = items[safeIndex];
+  const nextItem =
+    items.length > 1 ? items[(safeIndex + 1) % items.length] : undefined;
   const isSingleItem = items.length === 1;
   const mediaUrl = currentItem ? (urlMap[currentItem.id] ?? null) : null;
+  const nextUrl = nextItem ? (urlMap[nextItem.id] ?? null) : null;
 
   useEffect(() => {
     const sig = `${playlistId || ""}::${itemsSignature(items)}`;
@@ -101,7 +106,21 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   function rememberUrl(itemId: string, url: string) {
     setUrlMap((prev) => {
       if (prev[itemId] === url) return prev;
-      return { ...prev, [itemId]: url };
+      const list = itemsRef.current;
+      const len = list.length;
+      const idx = Math.min(currentIndex, Math.max(0, len - 1));
+      const keep = new Set<string>([itemId]);
+      if (len > 0) {
+        keep.add(list[idx].id);
+        keep.add(list[(idx + 1) % len].id);
+        keep.add(list[(idx + 2) % len].id);
+      }
+      const next: Record<string, string> = {};
+      for (const [id, value] of Object.entries(prev)) {
+        if (keep.has(id)) next[id] = value;
+      }
+      next[itemId] = url;
+      return next;
     });
   }
 
@@ -133,8 +152,8 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     setErrorDetails(null);
 
     const nextIdx = list.length === 0 ? 0 : (idx + 1) % list.length;
-    const nextItem = list[nextIdx];
-    const nextReady = Boolean(nextItem && urlMapRef.current[nextItem.id]);
+    const upcoming = list[nextIdx];
+    const nextReady = Boolean(upcoming && urlMapRef.current[upcoming.id]);
     if (!nextReady) setActiveReady(false);
 
     setCurrentIndex(nextIdx);
@@ -195,7 +214,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     const already = urlMapRef.current[currentItem.id];
     if (!already) setBootLoading(true);
 
-    ensureMediaSynced(currentItem.media)
+    ensureMediaSynced(currentItem.media, { priority: 0 })
       .then((url) => {
         if (cancelled) return;
         rememberUrl(currentItem.id, url);
@@ -216,17 +235,13 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
         .map((offset) => list[(safeIndex + offset) % list.length])
         .filter(Boolean) as ResolvedPlaylistItem[];
 
-      void Promise.all(
-        upcoming.map(async (item) => {
-          try {
-            const url = await ensureMediaSynced(item.media);
+      upcoming.forEach((item, i) => {
+        void ensureMediaSynced(item.media, { priority: i + 1 })
+          .then((url) => {
             if (!cancelled) rememberUrl(item.id, url);
-          } catch {
-            //! prefetch best-effort */
-          }
-        }),
-      );
-      void prefetchPlaylistMedia(upcoming.map((i) => i.media));
+          })
+          .catch(() => undefined);
+      });
     }
 
     return () => {
@@ -246,6 +261,12 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     );
     return () => clearTimers();
   }, [currentItem?.id, mediaUrl, activeReady]);
+
+  useEffect(() => {
+    return () => {
+      recycleMediaEl(audioRef.current);
+    };
+  }, []);
 
   async function handleMediaError(
     kind: "video" | "audio",
@@ -267,8 +288,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
       : 0;
     const earlyFailure = maxPlayedTime.current < 2 && wallSec < 5;
 
-    const isLocalDisk =
-      isAndroidCachedMediaUrl(mediaUrl) || mediaUrl.startsWith("blob:");
+    const isLocalDisk = isLocalCachedMediaUrl(mediaUrl);
     const remoteUrl = currentItem.media.fileUrl;
 
     if (
@@ -313,55 +333,36 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
 
   return (
     <div style={stageStyle}>
-      {(type === EFileType.VIDEO || type === EFileType.STREAM) && mediaUrl && (
-        <video
-          key={`${currentItem.id}:${mediaUrl}`}
-          src={mediaUrl}
-          poster={BLACK_POSTER}
-          autoPlay
-          muted={requiresMutedAutoplay()}
+      {isVideoType(type) && mediaUrl && (
+        <DualVideo
+          currentUrl={mediaUrl}
+          nextUrl={
+            nextItem && isVideoType(nextItem.media.fileType) ? nextUrl : null
+          }
           loop={isSingleItem}
-          playsInline
-          controls={false}
-          disablePictureInPicture
-          preload="auto"
-          onTimeUpdate={(e) => {
-            const t = e.currentTarget.currentTime;
-            if (Number.isFinite(t) && t > maxPlayedTime.current) {
-              maxPlayedTime.current = t;
-            }
-          }}
-          onLoadedData={(e) => {
-            void e.currentTarget.play().catch(() => undefined);
-          }}
+          muted={requiresMutedAutoplay()}
+          visible={activeReady}
           onPlaying={() => {
             setActiveReady(true);
             setBootLoading(false);
             setErrorDetails(null);
             startWatchdog(currentItem);
           }}
-          onCanPlay={() => {
-            setActiveReady(true);
-            setBootLoading(false);
-          }}
           onEnded={() => goToNextItem(false)}
-          onError={(e) => {
-            void handleMediaError(
-              "video",
-              e.currentTarget,
-              e.currentTarget.error?.code,
-            );
+          onError={(el, code) => {
+            void handleMediaError("video", el, code);
           }}
-          style={{
-            ...mediaFitStyle,
-            opacity: activeReady ? 1 : 0,
+          onTimeUpdate={(t) => {
+            if (t > maxPlayedTime.current) maxPlayedTime.current = t;
           }}
+          style={mediaFitStyle}
         />
       )}
 
       {type === EFileType.AUDIO && mediaUrl && (
         <audio
           key={`${currentItem.id}:${mediaUrl}`}
+          ref={audioRef}
           src={mediaUrl}
           autoPlay
           loop={isSingleItem}
@@ -388,6 +389,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           key={currentItem.id}
           src={mediaUrl}
           title={currentItem.media.id}
+          sandbox="allow-scripts allow-same-origin"
           onLoad={() => {
             setActiveReady(true);
             setBootLoading(false);

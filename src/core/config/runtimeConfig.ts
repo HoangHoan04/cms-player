@@ -29,8 +29,8 @@ const defaults: RuntimeConfig = {
     : "https://cms-api-production-a297.up.railway.app/api",
   settingsPin: "999999",
   heartbeatIntervalSec: 60,
-  contentPollIntervalSec: 30,
-  commandPollIntervalSec: 15,
+  contentPollIntervalSec: 180,
+  commandPollIntervalSec: 45,
   updateCheckIntervalHours: 6,
 };
 

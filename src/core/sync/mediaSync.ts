@@ -1,9 +1,8 @@
 import type { MediaRef } from "../../platform";
 import { getPlatform } from "../../platform";
 import type { Media } from "../../types/domain";
+import { EFileType, ESyncStatus } from "../../types/enums";
 import { postReliable } from "../offline/outbox";
-
-import { ESyncStatus } from "../../types/enums";
 
 export type SyncFailReason =
   | "DOWNLOAD_FAILED"
@@ -11,6 +10,62 @@ export type SyncFailReason =
   | "DECODE_ERROR"
   | "SKIPPED_OFFLINE"
   | "INVALID_URL";
+
+export interface SyncOptions {
+  priority?: number;
+}
+
+const MAX_CONCURRENT_DOWNLOADS = 2;
+
+type QueuedTask = {
+  priority: number;
+  run: () => Promise<void>;
+};
+
+const downloadQueue: QueuedTask[] = [];
+let downloadRunning = 0;
+
+function pumpDownloads() {
+  while (downloadRunning < MAX_CONCURRENT_DOWNLOADS && downloadQueue.length) {
+    downloadQueue.sort((a, b) => a.priority - b.priority);
+    const task = downloadQueue.shift();
+    if (!task) break;
+    downloadRunning += 1;
+    void task.run().finally(() => {
+      downloadRunning -= 1;
+      pumpDownloads();
+    });
+  }
+}
+
+function scheduleDownload<T>(priority: number, fn: () => Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    downloadQueue.push({
+      priority,
+      run: async () => {
+        try {
+          resolve(await fn());
+        } catch (err) {
+          reject(err);
+        }
+      },
+    });
+    pumpDownloads();
+  });
+}
+
+async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      last = err;
+      await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** i));
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
 
 function reportSyncStatus(
   mediaId: string,
@@ -36,10 +91,17 @@ function toMediaRef(media: Media): MediaRef {
 }
 
 const inFlight = new Map<string, Promise<string>>();
-let downloadChain: Promise<void> = Promise.resolve();
 
 export function isOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine !== false;
+}
+
+export function isHlsMediaUrl(urlString: string): boolean {
+  return /\.m3u8(\?|#|$)/i.test(urlString || "");
+}
+
+export function isStreamLike(media: Media): boolean {
+  return media.fileType === EFileType.STREAM || isHlsMediaUrl(media.fileUrl);
 }
 
 export function isDevInternalUrl(urlString: string): boolean {
@@ -120,22 +182,13 @@ export function getBestMediaUrl(media: Media): string {
   return media.fileUrl || "";
 }
 
-function enqueueDownload<T>(task: () => Promise<T>): Promise<T> {
-  const platform = getPlatform();
-  const serialize = platform.kind === "android";
-  if (!serialize) return task();
-
-  const run = downloadChain.then(task, task);
-  downloadChain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
-
-async function syncMedia(media: Media): Promise<string> {
+async function syncMedia(media: Media, priority: number): Promise<string> {
   const platform = getPlatform();
   const ref = toMediaRef(media);
+
+  if (isStreamLike(media) && isValidRemoteMediaUrl(media.fileUrl)) {
+    return media.fileUrl;
+  }
 
   const cached = await platform.lookupMedia(ref);
   if (cached?.url && (cached.checksumMatches || !ref.checksum)) {
@@ -171,7 +224,9 @@ async function syncMedia(media: Media): Promise<string> {
   await reportSyncStatus(media.id, ESyncStatus.DOWNLOADING);
 
   try {
-    const url = await enqueueDownload(() => platform.downloadMedia(ref));
+    const url = await scheduleDownload(priority, () =>
+      withRetry(() => platform.downloadMedia(ref)),
+    );
 
     if (isDevInternalUrl(url)) {
       console.error(`[mediaSync] Platform trả về URL dev nội bộ: ${url}`);
@@ -194,7 +249,16 @@ async function syncMedia(media: Media): Promise<string> {
 
     if (isOnline() && isValidRemoteMediaUrl(media.fileUrl)) {
       console.warn(
-        `[mediaSync] Download failed for ${media.id}: ${errorDetail}, using remote fileUrl`,
+        `[mediaSync] Download failed for ${media.id}: ${errorDetail}, using remote fileUrl and caching in background`,
+      );
+      void scheduleDownload(priority + 8, () =>
+        withRetry(() => platform.downloadMedia(ref)).catch((bgErr) => {
+          console.warn(
+            `[mediaSync] Background cache still failing for ${media.id}:`,
+            bgErr,
+          );
+          return "";
+        }),
       );
       return media.fileUrl;
     }
@@ -219,11 +283,14 @@ function notifySyncState() {
   listeners.forEach((l) => l(count));
 }
 
-export function ensureMediaSynced(media: Media): Promise<string> {
+export function ensureMediaSynced(
+  media: Media,
+  options: SyncOptions = {},
+): Promise<string> {
   const existing = inFlight.get(media.id);
   if (existing) return existing;
 
-  const task = syncMedia(media).finally(() => {
+  const task = syncMedia(media, options.priority ?? 5).finally(() => {
     inFlight.delete(media.id);
     notifySyncState();
   });
@@ -238,7 +305,7 @@ export async function prefetchPlaylistMedia(mediaList: Media[]): Promise<void> {
     if (media?.id) unique.set(media.id, media);
   }
   await Promise.allSettled(
-    [...unique.values()].map((media) => ensureMediaSynced(media)),
+    [...unique.values()].map((media) => ensureMediaSynced(media, { priority: 4 })),
   );
 }
 
@@ -256,9 +323,13 @@ export async function preloadPlaylistMedia(mediaList: Media[]): Promise<void> {
   const priority = unique.slice(0, 3);
   const rest = unique.slice(3);
 
-  await prefetchPlaylistMedia(priority);
+  await Promise.allSettled(
+    priority.map((media, i) => ensureMediaSynced(media, { priority: i })),
+  );
   if (rest.length) {
-    void prefetchPlaylistMedia(rest);
+    void Promise.allSettled(
+      rest.map((media) => ensureMediaSynced(media, { priority: 6 })),
+    );
   }
 }
 

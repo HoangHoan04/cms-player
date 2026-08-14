@@ -120,11 +120,15 @@ function App() {
 
       cleanupFns.push(startHeartbeatLoop());
       cleanupFns.push(
-        startCommandPollerLoop(() => {
-          console.log("[app] Thiết bị đã được kích hoạt realtime qua socket");
-          setIsPendingApproval(false);
-          void resolver.refresh();
-        }),
+        startCommandPollerLoop(
+          () => {
+            console.log("[app] Thiết bị đã được kích hoạt realtime qua socket");
+            setIsPendingApproval(false);
+            void resolver.refresh();
+          },
+          undefined,
+          (connected) => resolver.setSocketConnected(connected),
+        ),
       );
       cleanupFns.push(startUpdateCheckLoop());
     })().catch((err) => {

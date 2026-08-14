@@ -10,6 +10,8 @@ let newCommandCallback: (() => void) | null = null;
 let directCommandCallback: ((command: any) => Promise<void>) | null = null;
 let devicePairedCallback: ((credentials: any) => void) | null = null;
 let deviceActivatedCallback: (() => void) | null = null;
+let contentChangedCallback: (() => void) | null = null;
+let socketStatusCallback: ((connected: boolean) => void) | null = null;
 
 function getSocketUrl(apiBaseUrl: string): string {
   return apiBaseUrl.replace(/\/api\/?$/i, "");
@@ -20,11 +22,15 @@ export function initDeviceSocket(
   onDirectCommand: (command: any) => Promise<void>,
   onDevicePaired?: (credentials: any) => void,
   onDeviceActivated?: () => void,
+  onContentChanged?: () => void,
+  onSocketStatus?: (connected: boolean) => void,
 ) {
   newCommandCallback = onNewCommand;
   directCommandCallback = onDirectCommand;
   if (onDevicePaired) devicePairedCallback = onDevicePaired;
   if (onDeviceActivated) deviceActivatedCallback = onDeviceActivated;
+  if (onContentChanged) contentChangedCallback = onContentChanged;
+  if (onSocketStatus) socketStatusCallback = onSocketStatus;
 
   if (socket) {
     socket.disconnect();
@@ -59,10 +65,12 @@ export function initDeviceSocket(
 
   socket.on("connect", () => {
     console.log("[DeviceSocket] Kết nối thành công, ID:", socket?.id);
+    socketStatusCallback?.(true);
   });
 
   socket.on("disconnect", (reason) => {
     console.warn("[DeviceSocket] Mất kết nối socket, lý do:", reason);
+    socketStatusCallback?.(false);
   });
 
   socket.on("connect_error", (error) => {
@@ -92,6 +100,11 @@ export function initDeviceSocket(
     if (deviceActivatedCallback) {
       deviceActivatedCallback();
     }
+  });
+
+  socket.on("device:contentChanged", () => {
+    console.log("[DeviceSocket] Nội dung playlist đã đổi");
+    contentChangedCallback?.();
   });
 }
 
