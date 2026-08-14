@@ -10,6 +10,7 @@ import { captureScreenshotFromDom } from "./domScreenshot";
 import {
   clearCachedMedia,
   downloadAndCacheMedia,
+  invalidateCachedMedia,
   lookupCachedMedia,
 } from "./mediaCache";
 
@@ -92,6 +93,10 @@ export const webPlatform: NativePlatform = {
 
   clearMediaCache(): Promise<void> {
     return clearCachedMedia();
+  },
+
+  invalidateMedia(mediaId: string): Promise<void> {
+    return invalidateCachedMedia(mediaId);
   },
 
   screenshot(): Promise<string> {

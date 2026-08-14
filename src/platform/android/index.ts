@@ -6,11 +6,6 @@ import type {
   NativePlatform,
   UpdatePayload,
 } from "../types";
-import {
-  clearAndroidMediaBlobs,
-  hydrateAndroidMediaUrl,
-  revokeAndroidMediaBlob,
-} from "./blobHydrate";
 import { invokeNative, parseJsonSafely, type AndroidBridge } from "./bridge";
 
 function emptyToUndefined(value?: string): string | undefined {
@@ -33,21 +28,13 @@ function isDevInternalUrl(urlString: string): boolean {
 }
 
 async function toPlayableUrl(
-  mediaId: string,
+  _mediaId: string,
   diskUrl: string,
 ): Promise<string> {
   if (isDevInternalUrl(diskUrl)) {
     throw new Error(`URL nội bộ không hợp lệ: ${diskUrl}`);
   }
-  try {
-    return await hydrateAndroidMediaUrl(mediaId, diskUrl);
-  } catch (err) {
-    console.warn(
-      `[AndroidPlatform] Blob hydrate thất bại cho ${mediaId}, dùng URL disk:`,
-      err,
-    );
-    return diskUrl;
-  }
+  return diskUrl;
 }
 
 export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
@@ -123,12 +110,10 @@ export function createAndroidPlatform(bridge: AndroidBridge): NativePlatform {
     },
 
     async clearMediaCache(): Promise<void> {
-      clearAndroidMediaBlobs();
       await invokeNative(bridge, "clearMediaCache", {}, 60_000);
     },
 
     async invalidateMedia(mediaId: string): Promise<void> {
-      revokeAndroidMediaBlob(mediaId);
       try {
         await invokeNative(bridge, "invalidateMedia", { id: mediaId }, 30_000);
       } catch (error) {

@@ -236,6 +236,7 @@ export async function executeCommand(command: DeviceCommand): Promise<void> {
 export function startCommandPollerLoop(
   onDeviceActivated?: () => void,
   intervalMs?: number,
+  onSocketStatus?: (connected: boolean) => void,
 ): () => void {
   const creds = getStoredCredentials();
   const deviceId = creds?.deviceId;
@@ -281,6 +282,10 @@ export function startCommandPollerLoop(
     },
     undefined,
     onDeviceActivated,
+    () => {
+      void requestForceSync();
+    },
+    onSocketStatus,
   );
 
   return () => {

@@ -29,8 +29,8 @@ const defaults: RuntimeConfig = {
     : "https://api.example.com/api",
   settingsPin: "000000",
   heartbeatIntervalSec: 60,
-  contentPollIntervalSec: 30,
-  commandPollIntervalSec: 15,
+  contentPollIntervalSec: 180,
+  commandPollIntervalSec: 45,
   updateCheckIntervalHours: 6,
 };
 

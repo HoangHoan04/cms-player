@@ -94,6 +94,7 @@ export async function resolveCurrentContent(): Promise<ResolvedContent> {
 export interface ContentResolverLoop {
   stop: () => void;
   refresh: () => Promise<void>;
+  setSocketConnected: (connected: boolean) => void;
 }
 
 export function startContentResolverLoop(
@@ -101,11 +102,15 @@ export function startContentResolverLoop(
   intervalMs?: number,
   onError?: (err: Error) => void,
 ): ContentResolverLoop {
-  const period = intervalMs ?? getRuntimeConfig().contentPollIntervalSec * 1000;
+  const backupPeriod =
+    intervalMs ?? getRuntimeConfig().contentPollIntervalSec * 1000;
+  const fastPeriod = Math.min(30_000, backupPeriod);
 
   let lastSignature = "";
   let running = false;
+  let socketConnected = false;
   let validUntilTimer: ReturnType<typeof setTimeout> | null = null;
+  let timer: ReturnType<typeof setInterval> | null = null;
 
   const clearValidUntilTimer = () => {
     if (validUntilTimer) {
@@ -147,17 +152,27 @@ export function startContentResolverLoop(
     }
   };
 
+  const restartInterval = () => {
+    if (timer) clearInterval(timer);
+    const period = socketConnected ? backupPeriod : fastPeriod;
+    timer = setInterval(() => void tick(), period);
+  };
+
   void tick();
-  const timer = setInterval(() => void tick(), period);
+  restartInterval();
 
   return {
     stop: () => {
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       clearValidUntilTimer();
     },
     refresh: async () => {
       lastSignature = "";
       await tick(true);
+    },
+    setSocketConnected: (connected: boolean) => {
+      socketConnected = connected;
+      restartInterval();
     },
   };
 }

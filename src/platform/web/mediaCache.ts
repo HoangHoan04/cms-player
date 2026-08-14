@@ -88,34 +88,53 @@ export async function lookupCachedMedia(media: MediaRef) {
 }
 
 export async function downloadAndCacheMedia(media: MediaRef): Promise<string> {
-  const response = await fetch(media.url);
-  if (!response.ok) {
-    throw new Error(`Tải media thất bại: HTTP ${response.status}`);
-  }
-  const blob = await response.blob();
-  if (blob.size <= 0) {
-    throw new Error("File tải về rỗng");
-  }
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(media.url);
+      if (!response.ok) {
+        throw new Error(`Tải media thất bại: HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      if (blob.size <= 0) {
+        throw new Error("File tải về rỗng");
+      }
 
-  const etag = response.headers.get("etag")?.replaceAll('"', "") ?? "";
-  const storedChecksum = (media.checksum || "").trim()
-    ? media.checksum
-    : etag
-      ? `etag:${etag}`
-      : `size:${blob.size}`;
+      const etag = response.headers.get("etag")?.replaceAll('"', "") ?? "";
+      const storedChecksum = (media.checksum || "").trim()
+        ? media.checksum
+        : etag
+          ? `etag:${etag}`
+          : `size:${blob.size}`;
 
+      const db = await getDb();
+      await evictIfNeeded(db, blob.size);
+      await db.put(STORE_NAME, {
+        mediaId: media.id,
+        checksum: storedChecksum,
+        blob,
+        cachedAt: Date.now(),
+        lastAccessedAt: Date.now(),
+        size: blob.size,
+      } satisfies CachedMediaRecord);
+
+      return toObjectUrl(media.id, storedChecksum, blob);
+    } catch (err) {
+      lastError = err;
+      await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+export async function invalidateCachedMedia(mediaId: string): Promise<void> {
+  const existing = objectUrls.get(mediaId);
+  if (existing) {
+    URL.revokeObjectURL(existing.url);
+    objectUrls.delete(mediaId);
+  }
   const db = await getDb();
-  await evictIfNeeded(db, blob.size);
-  await db.put(STORE_NAME, {
-    mediaId: media.id,
-    checksum: storedChecksum,
-    blob,
-    cachedAt: Date.now(),
-    lastAccessedAt: Date.now(),
-    size: blob.size,
-  } satisfies CachedMediaRecord);
-
-  return toObjectUrl(media.id, storedChecksum, blob);
+  await db.delete(STORE_NAME, mediaId);
 }
 
 export async function clearCachedMedia(): Promise<void> {

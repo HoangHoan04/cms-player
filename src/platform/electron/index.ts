@@ -17,6 +17,7 @@ export interface CmsNativeBridge {
   lookupMedia(media: MediaRef): Promise<CachedMedia | null>;
   downloadMedia(media: MediaRef): Promise<string>;
   clearMediaCache(): Promise<void>;
+  invalidateMedia?: (mediaId: string) => Promise<void>;
   screenshot(): Promise<string>;
   reboot(): Promise<void>;
   setSystemVolume(percent: number): Promise<void>;
@@ -104,6 +105,10 @@ export function createElectronPlatform(
     },
 
     clearMediaCache: () => bridge.clearMediaCache(),
+    invalidateMedia: (mediaId) =>
+      bridge.invalidateMedia
+        ? bridge.invalidateMedia(mediaId)
+        : Promise.resolve(),
     screenshot: () => bridge.screenshot(),
     reboot: () => bridge.reboot(),
     setSystemVolume: (percent) => bridge.setSystemVolume(percent),
