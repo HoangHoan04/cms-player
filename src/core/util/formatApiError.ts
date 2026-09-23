@@ -8,6 +8,13 @@ export const API_ERROR_CODES = {
 export type ApiErrorCode =
   (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
 
+/**
+ * Trích xuất mã lỗi nghiệp vụ (business error code) từ response của server CMS (nếu có).
+ * Ví dụ: "DEVICE_PENDING_ACTIVATION", "PAIRING_CODE_EXPIRED", v.v.
+ *
+ * @param err Lỗi bắt được từ try/catch
+ * @returns Chuỗi mã lỗi hoặc null
+ */
 export function extractApiErrorCode(err: unknown): string | null {
   if (!axios.isAxiosError(err)) return null;
   const body = err.response?.data as Record<string, unknown> | undefined;
@@ -15,6 +22,16 @@ export function extractApiErrorCode(err: unknown): string | null {
   return null;
 }
 
+/**
+ * Định dạng thông báo lỗi API sang tiếng Việt thân thiện, dễ hiểu cho người vận hành màn hình:
+ * - Phân biệt lỗi mất mạng (offline/timeout/connection refused).
+ * - Phân biệt lỗi HTTP 401 (chưa duyệt kích hoạt, token hết hạn).
+ * - Phân biệt lỗi HTTP 403, 404, 500.
+ *
+ * @param err Đối tượng lỗi
+ * @param context Ngữ cảnh xảy ra lỗi (ví dụ: "pairing", "heartbeat", "resolve-content")
+ * @returns Chuỗi thông báo lỗi tiếng Việt
+ */
 export function formatApiError(err: unknown, context?: string): string {
   const prefix = context ? `[${context}] ` : "";
 

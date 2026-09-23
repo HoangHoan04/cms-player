@@ -15,6 +15,10 @@ function loadPersisted(): number {
 
 let currentVolume = loadPersisted();
 
+/**
+ * Kiểm tra xem nền tảng hiện tại có bắt buộc phải tắt tiếng (muted) khi tự động phát (autoplay) hay không.
+ * Trên môi trường Web/trình duyệt, chính sách Autoplay Policy của browser bắt buộc video phát tự động phải muted.
+ */
 export function requiresMutedAutoplay(): boolean {
   return getPlatform().kind === "web";
 }
@@ -35,16 +39,34 @@ function applyToAll(root: ParentNode = document) {
   );
 }
 
+/**
+ * Lấy mức âm lượng hiện tại của ứng dụng (0 - 100%).
+ */
 export function getAppVolume(): number {
   return currentVolume;
 }
 
+/**
+ * Cập nhật mức âm lượng phát của ứng dụng (0 - 100%):
+ * 1. Chuẩn hóa giá trị về khoảng [0, 100].
+ * 2. Lưu mức âm lượng vào localStorage để ghi nhớ sau khi khởi động lại.
+ * 3. Áp dụng ngay mức âm lượng mới cho tất cả các thẻ `<video>` và `<audio>` trên màn hình.
+ *
+ * @param percent Mức âm lượng từ 0 đến 100
+ */
 export function setAppVolume(percent: number) {
   currentVolume = clampPercent(percent);
   localStorage.setItem(STORAGE_KEY, String(currentVolume));
   applyToAll();
 }
 
+/**
+ * Khởi động trình quản lý âm lượng toàn cục (Volume Manager):
+ * - Áp dụng ngay âm lượng đã lưu cho các phần tử media hiện có.
+ * - Sử dụng MutationObserver để tự động áp dụng âm lượng cho bất kỳ thẻ video/audio nào được render thêm vào DOM sau đó.
+ *
+ * @returns Hàm dọn dẹp (cleanup) ngắt observer
+ */
 export function startVolumeManager(): () => void {
   applyToAll();
 

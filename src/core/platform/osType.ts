@@ -1,6 +1,12 @@
 import { getPlatform } from "../../platform";
 import { EOsType } from "../../types/enums";
 
+/**
+ * Tự động nhận diện hệ điều hành của thiết bị dựa trên chuỗi User Agent hoặc Client Hints.
+ * Nhận diện được: Android, Tizen (Samsung TV), webOS (LG TV), Chrome OS, Windows, Linux/macOS.
+ *
+ * @returns Loại hệ điều hành enum EOsType hoặc undefined nếu không xác định được
+ */
 export function detectOsTypeFromUserAgent(): EOsType | undefined {
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("android")) return EOsType.ANDROID;
@@ -23,6 +29,13 @@ export function detectOsTypeFromUserAgent(): EOsType | undefined {
   return undefined;
 }
 
+/**
+ * Lấy hệ điều hành của thiết bị:
+ * Ưu tiên lấy từ native bridge của platform (Android / Electron),
+ * nếu native bridge không hỗ trợ hoặc lỗi thì tự động fallback sang phân tích User Agent.
+ *
+ * @returns Loại hệ điều hành enum EOsType
+ */
 export async function getOsType(): Promise<EOsType | undefined> {
   try {
     const info = await getPlatform().getDeviceInfo();

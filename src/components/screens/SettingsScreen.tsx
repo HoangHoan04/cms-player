@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { apiClient } from "../../api/client";
+import {
+  useDeletePlaylistTarget,
+  useMovePlaylistTarget,
+} from "../../hooks/use-playlist-target";
+import type { MovePlaylistAction } from "../../services";
 import {
   clearStoredCredentials,
   getStoredCredentials,
@@ -13,7 +17,6 @@ import {
 import { countPendingOutbox, flushOutbox } from "../../core/offline/outbox";
 import { clearMediaCache } from "../../core/sync/mediaSync";
 import { getPlatform } from "../../platform";
-
 import type { Media, ResolvedContent } from "../../types/domain";
 import { EContentType, EFileType } from "../../types/enums";
 
@@ -77,16 +80,17 @@ export function SettingsScreen({
     }
   }, [unlocked, activeTab]);
 
+  const { mutateAsync: movePlaylist } = useMovePlaylistTarget();
+  const { mutateAsync: deletePlaylist } = useDeletePlaylistTarget();
+
   async function handleMovePlaylist(
     targetId: string,
-    action: "up" | "down" | "top" | "bottom",
+    action: MovePlaylistAction,
   ) {
     setBusy(true);
     setMessage(null);
     try {
-      await apiClient.post(`/player/device/playlist-target/${targetId}/move`, {
-        action,
-      });
+      await movePlaylist({ targetId, action });
       setMessage("Cập nhật thứ tự phát thành công");
       if (onRefresh) await onRefresh();
     } catch (err) {
@@ -107,7 +111,7 @@ export function SettingsScreen({
     setBusy(true);
     setMessage(null);
     try {
-      await apiClient.delete(`/player/device/playlist-target/${targetId}`);
+      await deletePlaylist(targetId);
       setMessage("Đã xóa playlist thành công");
       if (onRefresh) await onRefresh();
     } catch (err) {
