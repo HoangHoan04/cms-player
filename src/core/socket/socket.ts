@@ -13,10 +13,31 @@ let deviceActivatedCallback: (() => void) | null = null;
 let contentChangedCallback: (() => void) | null = null;
 let socketStatusCallback: ((connected: boolean) => void) | null = null;
 
+/**
+ * Chuyển đổi API Base URL thành URL kết nối WebSocket (loại bỏ hậu tố /api).
+ * Ví dụ: "http://localhost:4300/api" -> "http://localhost:4300"
+ */
 function getSocketUrl(apiBaseUrl: string): string {
   return apiBaseUrl.replace(/\/api\/?$/i, "");
 }
 
+/**
+ * Khởi tạo kết nối WebSocket thời gian thực giữa Player và CMS server:
+ * - Truyền query param `deviceId` (nếu đã kích hoạt) hoặc `deviceHintCode` (nếu đang chờ pairing).
+ * - Lắng nghe các sự kiện thời gian thực từ server:
+ *   + `command:new`: Có lệnh điều khiển mới (reboot, screenshot, cập nhật âm lượng, v.v.).
+ *   + `command:direct`: Nhận lệnh thực thi ngay lập tức qua socket.
+ *   + `device:paired`: Thiết bị vừa được ghép nối mã pairing thành công.
+ *   + `device:activated`: Thiết bị vừa được duyệt kích hoạt trên CMS admin.
+ *   + `content:changed`: Lịch phát/nội dung quảng cáo có cập nhật mới.
+ *
+ * @param onNewCommand Callback khi có lệnh mới cần poll
+ * @param onDirectCommand Callback nhận lệnh trực tiếp qua socket
+ * @param onDevicePaired Callback khi hoàn thành ghép nối
+ * @param onDeviceActivated Callback khi thiết bị được duyệt kích hoạt
+ * @param onContentChanged Callback khi nội dung lịch phát thay đổi
+ * @param onSocketStatus Callback thông báo trạng thái kết nối socket (connected/disconnected)
+ */
 export function initDeviceSocket(
   onNewCommand: () => void,
   onDirectCommand: (command: any) => Promise<void>,
@@ -108,6 +129,10 @@ export function initDeviceSocket(
   });
 }
 
+/**
+ * Ngắt kết nối socket hiện tại và giải phóng tài nguyên.
+ * Được gọi khi chuyển trạng thái hoặc tắt ứng dụng.
+ */
 export function disconnectDeviceSocket() {
   if (socket) {
     socket.disconnect();

@@ -27,6 +27,13 @@ function mathRandomUuid(): string {
   return uuid;
 }
 
+/**
+ * Sinh chuỗi định danh ngẫu nhiên chuẩn UUID v4:
+ * Ưu tiên sử dụng `crypto.getRandomValues()` cho độ ngẫu nhiên bảo mật cao (cryptographically secure).
+ * Nếu môi trường WebView cũ không hỗ trợ thì fallback thuật toán sinh dựa trên `Math.random()`.
+ *
+ * @returns Chuỗi UUID v4 dạng xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+ */
 export function randomUUID(): string {
   const cryptoObj =
     typeof globalThis !== "undefined" ? globalThis.crypto : undefined;

@@ -10,6 +10,15 @@ declare global {
   }
 }
 
+/**
+ * Hook quản lý việc mở màn hình Cài đặt bí mật (Settings Screen):
+ * Cung cấp 2 cách để mở giao diện cài đặt kỹ thuật viên:
+ * 1. Phím tắt: Tổ hợp phím `Ctrl + Alt + Shift + S`.
+ * 2. Cảm ứng: Chạm liên tục 5 lần vào góc trên bên trái màn hình trong vòng 3 giây.
+ * 3. Cung cấp hàm toàn cục `window.__cmsOpenSettings()` để gọi mở từ console nếu cần.
+ *
+ * @returns { isOpen, close } Trạng thái mở và hàm đóng màn hình cài đặt
+ */
 export function useSettingsGate() {
   const [isOpen, setIsOpen] = useState(false);
   const tapsRef = useRef<number[]>([]);

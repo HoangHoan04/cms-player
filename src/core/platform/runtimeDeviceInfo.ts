@@ -5,21 +5,12 @@ import { detectOsTypeFromUserAgent } from "./osType";
 
 const DEVICE_ID_KEY = "signage_device_id";
 
-interface NavigatorUAData {
-  brands?: Array<{ brand: string; version: string }>;
-  platform?: string;
-  getHighEntropyValues?: (
-    hints: string[],
-  ) => Promise<Record<string, string | undefined>>;
-}
-
-interface ParsedUserAgent {
-  manufacturer?: string;
-  brand?: string;
-  model?: string;
-  osVersion?: string;
-  osSdk?: string;
-}
+import type {
+  DeviceProfilePayload,
+  NavigatorUAData,
+  ParsedUserAgent,
+} from "../../dto";
+export type { DeviceProfilePayload };
 
 function parseAndroidUserAgent(ua: string): ParsedUserAgent {
   const androidMatch = ua.match(/Android\s+([\d.]+)/i);
@@ -202,32 +193,6 @@ function buildScreenName(
   if (deviceLabel) return deviceLabel;
   if (resolution) return `Display ${resolution}`;
   return window.location.hostname || "CMS Player";
-}
-
-export interface DeviceProfilePayload {
-  screenName?: string;
-  macAddress?: string;
-  language?: string;
-  screenWidth?: number;
-  screenHeight?: number;
-  screenResolution?: string;
-  orientation?: string;
-  storageTotalMb?: number;
-  storageFreeMb?: number;
-  osVersion?: string;
-  osSdk?: string;
-  manufacturer?: string;
-  brand?: string;
-  model?: string;
-  timezone?: string;
-  screenType?: string;
-  customId?: string;
-  currentLayoutId?: string;
-  currentLayoutName?: string;
-  osType?: string;
-  cpuUsage?: number;
-  ramUsage?: number;
-  temperature?: number;
 }
 
 export async function collectDeviceProfile(

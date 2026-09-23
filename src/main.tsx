@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
@@ -7,6 +8,15 @@ import { loadRuntimeConfig } from "./core/config/runtimeConfig.ts";
 import "./core/util/ensureCryptoRandomUUID.ts";
 import "./index.css";
 import { getPlatform } from "./platform";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 loadRuntimeConfig()
   .then((config) => {
@@ -18,7 +28,9 @@ loadRuntimeConfig()
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         <ErrorBoundary>
-          <App />
+          <QueryClientProvider client={queryClient}>
+            <App />
+          </QueryClientProvider>
         </ErrorBoundary>
       </StrictMode>,
     );
