@@ -1,58 +1,36 @@
+import { RotateCw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { StatusScreen, StatusText } from "./ui/StatusScreen";
 
-interface Props {
-  children: ReactNode;
-  fallback?: ReactNode;
-}
+const RELOAD_MS = 5000;
 
-interface State {
-  hasError: boolean;
-}
+/** Lỗi giao diện thì báo ngắn gọn rồi tự nạp lại, màn hình không bị đứng vì không ai trông */
+export class ErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
 
-export class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromError() {
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("[ErrorBoundary]", error, errorInfo);
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("[ErrorBoundary]", error, info);
+    setTimeout(() => window.location.reload(), RELOAD_MS);
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        this.props.fallback ?? (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              height: "100vh",
-              background: "#000",
-              color: "#ff8a8a",
-              fontSize: 16,
-              textAlign: "center",
-              padding: 32,
-              fontFamily: "system-ui, sans-serif",
-            }}
-          >
-            <div style={{ fontSize: 22, fontWeight: 600, marginBottom: 8 }}>
-              Player gặp sự cố
-            </div>
-            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 14 }}>
-              Hệ thống sẽ tự động khôi phục...
-            </div>
-          </div>
-        )
-      );
-    }
-
-    return this.props.children;
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <StatusScreen>
+        <StatusText
+          icon={RotateCw}
+          tone="warn"
+          title="Màn hình đang tự khởi động lại"
+          text="Trình phát vừa gặp sự cố. Nội dung sẽ tiếp tục trong giây lát, bạn không cần làm gì."
+        />
+      </StatusScreen>
+    );
   }
 }

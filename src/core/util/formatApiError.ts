@@ -33,21 +33,21 @@ export function extractApiErrorCode(err: unknown): string | null {
  * @returns Chuỗi thông báo lỗi tiếng Việt
  */
 export function formatApiError(err: unknown, context?: string): string {
-  const prefix = context ? `[${context}] ` : "";
+  if (context) console.warn(`[${context}]`, err);
 
   if (!axios.isAxiosError(err)) {
-    return `${prefix}${(err as Error)?.message || "Lỗi không xác định"}`;
+    return `${(err as Error)?.message || "Lỗi không xác định"}`;
   }
 
   if (!err.response) {
     const code = err.code ?? "ERR_NETWORK";
     if (code === "ECONNABORTED" || err.code === "ETIMEDOUT") {
-      return `${prefix}Hết thời gian chờ khi kết nối ${getApiBaseUrl()}. Kiểm tra mạng và địa chỉ server.`;
+      return `Hết thời gian chờ khi kết nối ${getApiBaseUrl()}. Kiểm tra mạng và địa chỉ máy chủ.`;
     }
     if (code === "ERR_NETWORK" || code === "ERR_CONNECTION_REFUSED") {
-      return `${prefix}Không thể kết nối server tại ${getApiBaseUrl()}. Kiểm tra mạng, địa chỉ API và HTTPS.`;
+      return `Máy chủ không phản hồi. Kiểm tra mạng của thiết bị, hoặc sửa địa chỉ nếu máy chủ đã đổi.`;
     }
-    return `${prefix}Lỗi mạng (${code}): ${err.message}`;
+    return `Lỗi mạng (${code}): ${err.message}`;
   }
 
   const status = err.response.status;
@@ -66,52 +66,46 @@ export function formatApiError(err: unknown, context?: string): string {
 
   if (status === 401) {
     if (errorCode === API_ERROR_CODES.DEVICE_PENDING_ACTIVATION) {
-      return `${prefix}Thiết bị chưa được admin kích hoạt. Đăng nhập CMS Admin → Thiết bị → Phê duyệt.`;
+      return `Thiết bị chưa được admin kích hoạt. Vào trang quản trị, mục Chờ duyệt, rồi bấm Duyệt.`;
     }
     if (serverMsg.includes("hết hạn") || serverMsg.includes("expired")) {
-      return `${prefix}Phiên đăng nhập hết hạn. Đang thử làm mới token...`;
+      return `Phiên đăng nhập hết hạn. Đang thử làm mới token...`;
     }
-    if (serverMsg) return `${prefix}Xác thực thất bại (401): ${serverMsg}`;
-    return `${prefix}Xác thực thất bại (401) — token không hợp lệ. Thử khởi động lại player.`;
+    if (serverMsg) return `Xác thực thất bại (401): ${serverMsg}`;
+    return `Xác thực thất bại (401). Hãy khởi động lại trình phát.`;
   }
 
   if (status === 404) {
     if (/cannot get/i.test(serverMsg) || /not found/i.test(serverMsg)) {
       const base = getApiBaseUrl();
       if (base.startsWith("http://")) {
-        return `${prefix}Server từ chối HTTP — cần dùng HTTPS. Vào cài đặt (Ctrl+Alt+Shift+S) đổi URL sang https://...`;
+        return `Máy chủ yêu cầu HTTPS. Vào cài đặt (Ctrl+Alt+Shift+S) đổi địa chỉ sang https.`;
       }
-      return `${prefix}Đường dẫn API sai (404) tại ${base}${url}. Kiểm tra lại URL server trong cài đặt.`;
+      return `Địa chỉ máy chủ chưa đúng (404) tại ${base}${url}. Kiểm tra lại trong cài đặt.`;
     }
     if (serverMsg.includes("Thiết bị")) {
-      return `${prefix}Thiết bị không tồn tại trên server (404). Cần ghép nối lại.`;
+      return `Thiết bị không tồn tại trên máy chủ (404). Cần ghép nối lại.`;
     }
-    if (serverMsg) return `${prefix}Không tìm thấy (404): ${serverMsg}`;
-    return `${prefix}Lỗi 404 tại ${url} — route không tồn tại. URL server: ${getApiBaseUrl()}`;
+    if (serverMsg) return `Không tìm thấy (404): ${serverMsg}`;
+    return `Lỗi 404 tại ${url}. Địa chỉ máy chủ: ${getApiBaseUrl()}`;
   }
 
   if (status === 403) {
-    return `${prefix}Không có quyền truy cập (403)${serverMsg ? ": " + serverMsg : ""}`;
+    return `Không có quyền truy cập (403)${serverMsg ? ": " + serverMsg : ""}`;
   }
 
   if (status >= 500) {
-    return `${prefix}Lỗi server (${status})${serverMsg ? ": " + serverMsg : " — server đang gặp sự cố, thử lại sau."}`;
+    return `Máy chủ báo lỗi ${status}${serverMsg ? ": " + serverMsg + "." : ". Máy chủ đang gặp sự cố."}`;
   }
 
-  if (serverMsg) return `${prefix}Lỗi ${status}: ${serverMsg}`;
-  return `${prefix}Lỗi ${status} tại ${url}`;
+  if (serverMsg) return `Lỗi ${status}: ${serverMsg}`;
+  return `Lỗi ${status} tại ${url}`;
 }
 
+/** Nhận cả lỗi axios gốc lẫn `ApiError` của content resolver, vốn mang sẵn `errorCode` */
 export function isPendingActivationError(err: unknown): boolean {
   if (err instanceof DevicePendingActivationError) return true;
-  if (axios.isAxiosError(err)) {
-    return (
-      extractApiErrorCode(err) === API_ERROR_CODES.DEVICE_PENDING_ACTIVATION
-    );
-  }
-  return false;
-}
-
-export function isPendingActivationMessage(message: string): boolean {
-  return message.includes("chờ admin kích hoạt");
+  const code =
+    extractApiErrorCode(err) ?? (err as { errorCode?: string })?.errorCode;
+  return code === API_ERROR_CODES.DEVICE_PENDING_ACTIVATION;
 }

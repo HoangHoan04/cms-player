@@ -17,6 +17,7 @@ export interface DeviceCredentials {
 
 export interface Zone {
   id: string;
+  label?: string;
   x: number;
   y: number;
   width: number;

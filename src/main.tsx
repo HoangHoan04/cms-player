@@ -6,7 +6,8 @@ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { bindInstallIdentity } from "./core/auth/deviceAuth.ts";
 import { loadRuntimeConfig } from "./core/config/runtimeConfig.ts";
 import "./core/util/ensureCryptoRandomUUID.ts";
-import "./index.css";
+import "./styles/fonts.css";
+import "./styles/player.css";
 import { getPlatform } from "./platform";
 
 const queryClient = new QueryClient({

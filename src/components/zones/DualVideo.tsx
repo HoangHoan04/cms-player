@@ -3,7 +3,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
   type RefObject,
 } from "react";
 
@@ -55,7 +54,7 @@ interface DualVideoProps {
   onEnded: () => void;
   onError: (el: HTMLVideoElement, code?: number) => void;
   onTimeUpdate: (t: number) => void;
-  style: CSSProperties;
+  className?: string;
 }
 
 export function DualVideo({
@@ -68,7 +67,7 @@ export function DualVideo({
   onEnded,
   onError,
   onTimeUpdate,
-  style,
+  className,
 }: DualVideoProps) {
   const aRef = useRef<HTMLVideoElement>(null);
   const bRef = useRef<HTMLVideoElement>(null);
@@ -171,10 +170,11 @@ export function DualVideo({
             if (slot !== active) return;
             onError(e.currentTarget, e.currentTarget.error?.code);
           }}
+          className={className}
           style={{
-            ...style,
             position: "absolute",
-            inset: 0,
+            top: 0,
+            left: 0,
             opacity: visible && slot === active ? 1 : 0,
             zIndex: slot === active ? 1 : 0,
           }}

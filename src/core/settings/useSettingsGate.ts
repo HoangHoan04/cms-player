@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const CORNER_RATIO = 0.15;
 const REQUIRED_TAPS = 5;
@@ -17,15 +17,15 @@ declare global {
  * 2. Cảm ứng: Chạm liên tục 5 lần vào góc trên bên trái màn hình trong vòng 3 giây.
  * 3. Cung cấp hàm toàn cục `window.__cmsOpenSettings()` để gọi mở từ console nếu cần.
  *
- * @returns { isOpen, close } Trạng thái mở và hàm đóng màn hình cài đặt
+ * @returns { isOpen, open, close } Trạng thái mở, hàm mở và hàm đóng màn hình cài đặt
  */
 export function useSettingsGate() {
   const [isOpen, setIsOpen] = useState(false);
   const tapsRef = useRef<number[]>([]);
+  const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
 
   useEffect(() => {
-    const open = () => setIsOpen(true);
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.ctrlKey &&
@@ -63,7 +63,7 @@ export function useSettingsGate() {
       window.removeEventListener("pointerdown", onPointerDown);
       if (window.__cmsOpenSettings === open) delete window.__cmsOpenSettings;
     };
-  }, []);
+  }, [open]);
 
-  return { isOpen, close: () => setIsOpen(false) };
+  return { isOpen, open, close };
 }

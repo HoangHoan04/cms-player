@@ -192,7 +192,7 @@ function buildScreenName(
   if (deviceLabel && resolution) return `${deviceLabel} (${resolution})`;
   if (deviceLabel) return deviceLabel;
   if (resolution) return `Display ${resolution}`;
-  return window.location.hostname || "CMS Player";
+  return window.location.hostname || "Ledio Player";
 }
 
 export async function collectDeviceProfile(
