@@ -1,10 +1,20 @@
-import { useEffect, useState } from "react";
+import { Download, RefreshCw, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { EmergencyScreen } from "./components/screens/EmergencyScreen";
-import { EmptyContentScreen } from "./components/screens/EmptyContentScreen";
-import { LoadingScreen } from "./components/screens/LoadingScreen";
 import { PairingScreen } from "./components/screens/PairingScreen";
-import { SettingsScreen } from "./components/screens/SettingsScreen";
+import {
+  ConnectingScreen,
+  ContentErrorScreen,
+  EmptyContentScreen,
+  LoadingContentScreen,
+  PendingApprovalScreen,
+  StartupErrorScreen,
+  UpdatingScreen,
+} from "./components/screens/StateScreens";
 import { WelcomeScreen } from "./components/screens/WelcomeScreen";
+import { SettingsScreen } from "./components/settings/SettingsScreen";
+import { Toast } from "./components/ui/Toast";
+import { WindowFrame } from "./components/WindowFrame";
 import { ZoneRenderer } from "./components/zones/ZoneRenderer";
 import { ensureDevicePaired } from "./core/auth/deviceAuth";
 import { startCommandPollerLoop } from "./core/commands/commandPoller";
@@ -16,16 +26,13 @@ import { startOutboxFlushLoop } from "./core/offline/outbox";
 import { startVolumeManager } from "./core/playback/volume";
 import { startContentResolverLoop } from "./core/resolver/resolveContent";
 import { useSettingsGate } from "./core/settings/useSettingsGate";
-import {
-  preloadPlaylistMedia,
-  subscribeSyncState,
-} from "./core/sync/mediaSync";
+import { preloadPlaylistMedia } from "./core/sync/mediaSync";
+import { useNetworkNotice, useSyncProgress } from "./core/sync/useSyncProgress";
 import { startUpdateCheckLoop } from "./core/update/updateChecker";
 import { isPendingActivationError } from "./core/util/formatApiError";
+import { getPlatform, type AppUpdateProgress } from "./platform";
 import type { ResolvedContent } from "./types/domain";
 import { EContentType } from "./types/enums";
-
-const LOGO_URL = `${import.meta.env.BASE_URL}favicon.png`;
 
 function App() {
   const [showWelcome, setShowWelcome] = useState(true);
@@ -45,11 +52,13 @@ function App() {
     (() => Promise<void>) | null
   >(null);
   const settings = useSettingsGate();
-  const [syncingCount, setSyncingCount] = useState(0);
+  const [connected, setConnected] = useState(false);
+  const [update, setUpdate] = useState<AppUpdateProgress | null>(null);
+  const [readyPlaylistId, setReadyPlaylistId] = useState<string>();
+  const sync = useSyncProgress();
+  const offline = useNetworkNotice();
 
-  useEffect(() => {
-    return subscribeSyncState(setSyncingCount);
-  }, []);
+  useEffect(() => getPlatform().onUpdateProgress?.(setUpdate), []);
 
   useEffect(() => {
     const cleanupFns: Array<() => void> = [];
@@ -127,7 +136,10 @@ function App() {
             void resolver.refresh();
           },
           undefined,
-          (connected) => resolver.setSocketConnected(connected),
+          (isConnected) => {
+            setConnected(isConnected);
+            resolver.setSocketConnected(isConnected);
+          },
         ),
       );
       cleanupFns.push(startUpdateCheckLoop());
@@ -161,20 +173,97 @@ function App() {
     setPairingTrigger((prev) => prev + 1);
   };
 
-  const settingsOverlay = settings.isOpen ? (
-    <SettingsScreen
-      onClose={settings.close}
-      content={content}
-      onRefresh={onRefreshContent || undefined}
-    />
-  ) : null;
+  const hideWelcome = useCallback(() => setShowWelcome(false), []);
+  const playlistId = content?.playlist?.id;
+  const markReady = useCallback(
+    () => setReadyPlaylistId(playlistId),
+    [playlistId],
+  );
 
-  if (showWelcome) {
-    return <WelcomeScreen onFinished={() => setShowWelcome(false)} />;
+  const showsPlaylist =
+    content?.type === EContentType.PLAYLIST &&
+    !!content.playlist &&
+    !!content.layout;
+  const isPlaying =
+    !pairingInfo && !startupError && !isPendingApproval && showsPlaylist;
+  // Chỉ che khi chưa phát được gì, đổi danh sách giữa chừng thì từng vùng tự báo đang tải
+  const isFirstLoad = isPlaying && !readyPlaylistId;
+
+  // Bản máy tính giấu con trỏ khi phát, chỗ nào cần bấm thì phải hiện lại
+  const needsCursor = settings.isOpen || !!pairingInfo || !!startupError;
+  useEffect(() => {
+    if (needsCursor) document.documentElement.dataset.cursor = "visible";
+    else delete document.documentElement.dataset.cursor;
+  }, [needsCursor]);
+
+  // Tải bản mới mất vài phút nên vẫn phát tiếp, chỉ che màn hình lúc bắt đầu cài
+  const isWatching = isPlaying && !isFirstLoad;
+  const isEmergency = content?.type === EContentType.EMERGENCY;
+  const isInstalling =
+    !!update && (update.percent >= 100 || (!isWatching && !isEmergency));
+
+  let screen: ReactNode;
+  if (pairingInfo) {
+    screen = (
+      <PairingScreen
+        code={pairingInfo.code}
+        ttlSec={pairingInfo.ttlSec}
+        isExpired={pairingExpired}
+        onResend={handleResendCode}
+      />
+    );
+  } else if (startupError) {
+    screen = (
+      <StartupErrorScreen
+        apiBaseUrl={getApiBaseUrl()}
+        message={startupError}
+        onRetry={handleResendCode}
+        onOpenSettings={settings.open}
+      />
+    );
+  } else if (isBooting) {
+    screen = <ConnectingScreen apiBaseUrl={getApiBaseUrl()} />;
+  } else if (isPendingApproval) {
+    screen = <PendingApprovalScreen />;
+  } else if (!content) {
+    screen = contentError ? (
+      <ContentErrorScreen message={contentError} />
+    ) : (
+      <LoadingContentScreen />
+    );
+  } else if (content.type === EContentType.EMERGENCY && content.emergency) {
+    screen = <EmergencyScreen emergency={content.emergency} />;
+  } else if (showsPlaylist) {
+    screen = (
+      <>
+        <ZoneRenderer
+          layout={content.layout!}
+          items={content.playlist!.items}
+          playlistId={playlistId}
+          onReady={markReady}
+        />
+        {isFirstLoad && (
+          <LoadingContentScreen done={sync.done} total={sync.total} />
+        )}
+      </>
+    );
+  } else {
+    screen = <EmptyContentScreen />;
   }
 
   return (
-    <>
+    <WindowFrame
+      connected={connected}
+      status={
+        isWatching
+          ? "Đang phát"
+          : connected
+            ? "Đã kết nối"
+            : "Chưa kết nối"
+      }
+      onOpenSettings={settings.open}
+    >
+      {/* Mở cài đặt thì chỉ giấu nội dung, đóng lại là phát tiếp ngay */}
       <div
         style={{
           display: settings.isOpen ? "none" : "block",
@@ -182,272 +271,42 @@ function App() {
           height: "100%",
         }}
       >
-        {renderContent(
-          pairingInfo,
-          pairingExpired,
-          handleResendCode,
-          startupError,
-          isBooting,
-          contentError,
-          isPendingApproval,
-          content,
+        {screen}
+        {isWatching && offline && (
+          <Toast
+            icon={WifiOff}
+            title="Mất kết nối mạng"
+            text="Vẫn phát nội dung đã tải về"
+          />
+        )}
+        {isWatching && !offline && update && (
+          <Toast
+            icon={Download}
+            title="Đang tải bản cập nhật"
+            text={`${update.version ? `Phiên bản ${update.version}, ` : ""}${Math.round(update.percent)}%`}
+            percent={update.percent}
+          />
+        )}
+        {isWatching && !offline && !update && sync.total > 0 && (
+          <Toast
+            icon={RefreshCw}
+            title="Đang đồng bộ nội dung mới"
+            text={`Còn ${sync.total - sync.done} tệp`}
+            percent={(sync.done / sync.total) * 100}
+          />
         )}
       </div>
-      {settingsOverlay}
-
-      {syncingCount > 0 && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 24,
-            right: 24,
-            zIndex: 9999,
-            background: "rgba(15, 23, 42, 0.85)",
-            backdropFilter: "blur(8px)",
-            border: "1px solid rgba(255, 255, 255, 0.1)",
-            borderRadius: 16,
-            padding: "12px 20px",
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.5)",
-            fontFamily: "sans-serif",
-            color: "#fff",
-          }}
-        >
-          <div
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: "50%",
-              border: "2px solid rgba(255, 255, 255, 0.1)",
-              borderTopColor: "#4f8cff",
-              animation: "spin 1s linear infinite",
-            }}
-          />
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: "#fff" }}>
-              Đang đồng bộ dữ liệu
-            </span>
-            <span style={{ fontSize: 11, color: "rgba(255, 255, 255, 0.6)" }}>
-              Còn lại {syncingCount} tệp...
-            </span>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function renderContent(
-  pairingInfo: { code: string; expiresAt: string; ttlSec: number } | null,
-  pairingExpired: boolean,
-  onResendCode: () => void,
-  startupError: string | null,
-  isBooting: boolean,
-  contentError: string | null,
-  isPendingApproval: boolean,
-  content: ResolvedContent | null,
-) {
-  if (pairingInfo) {
-    return (
-      <PairingScreen
-        code={pairingInfo.code}
-        ttlSec={pairingInfo.ttlSec}
-        isExpired={pairingExpired}
-        onResend={onResendCode}
-      />
-    );
-  }
-
-  if (startupError) {
-    return (
-      <div
-        className="startup-error-screen"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100vh",
-          color: "#fff",
-          background: "#1a1010",
-          padding: 32,
-          textAlign: "center",
-          gap: 16,
-        }}
-      >
-        <div style={{ fontSize: 22, fontWeight: 600, color: "#ff8a8a" }}>
-          Không khởi động được player
-        </div>
-        <div style={{ fontSize: 14, opacity: 0.55, wordBreak: "break-all" }}>
-          Server hiện tại: {getApiBaseUrl()}
-        </div>
-        <div
-          style={{
-            maxWidth: 560,
-            fontSize: 15,
-            lineHeight: 1.5,
-            color: "rgba(255,255,255,0.85)",
-          }}
-        >
-          {startupError}
-        </div>
-        <div style={{ fontSize: 14, opacity: 0.6 }}>
-          Mở cấu hình bằng Ctrl+Alt+Shift+S, kiểm tra URL API (phải có HTTPS nếu
-          admin dùng HTTPS), rồi bấm &quot;Lưu và khởi động lại&quot;.
-        </div>
-      </div>
-    );
-  }
-
-  if (isBooting && !pairingInfo) {
-    return (
-      <LoadingScreen
-        title="Đang kết nối server"
-        subtitle={`Đang liên hệ ${getApiBaseUrl()}...`}
-        accentColor="#4f8cff"
-        logoUrl={LOGO_URL}
-      />
-    );
-  }
-
-  if (isPendingApproval) {
-    return (
-      <div
-        className="pending-approval-screen"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          height: "100vh",
-          color: "#fff",
-          background:
-            "radial-gradient(circle at center, #1a1a2e 0%, #0f0f1a 100%)",
-          padding: 32,
-          textAlign: "center",
-          fontFamily:
-            'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          gap: 0,
-        }}
-      >
-        <div
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: "50%",
-            border: "3px solid rgba(99, 179, 237, 0.2)",
-            borderTop: "3px solid #63b3ed",
-            marginBottom: 28,
-            animation: "spin 1.2s linear infinite",
-          }}
+      {settings.isOpen && (
+        <SettingsScreen
+          onClose={settings.close}
+          content={content}
+          onRefresh={onRefreshContent || undefined}
         />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-
-        <div
-          style={{
-            fontSize: 22,
-            fontWeight: 700,
-            color: "#e2e8f0",
-            marginBottom: 12,
-          }}
-        >
-          Chờ phê duyệt kích hoạt
-        </div>
-
-        <div
-          style={{
-            fontSize: 15,
-            color: "#94a3b8",
-            maxWidth: 420,
-            lineHeight: 1.7,
-            marginBottom: 32,
-          }}
-        >
-          Thiết bị đã ghép nối thành công và đang chờ quản trị viên phê duyệt.
-          Trang này sẽ tự động tiếp tục khi được duyệt.
-        </div>
-
-        <div
-          style={{
-            background: "rgba(99, 179, 237, 0.08)",
-            border: "1px solid rgba(99, 179, 237, 0.25)",
-            borderRadius: 12,
-            padding: "16px 24px",
-            maxWidth: 460,
-            textAlign: "left",
-          }}
-        >
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: "#63b3ed",
-              letterSpacing: "0.8px",
-              textTransform: "uppercase",
-              marginBottom: 10,
-            }}
-          >
-            Hướng dẫn cho quản trị viên
-          </div>
-          <div style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.8 }}>
-            1. Đăng nhập{" "}
-            <span style={{ color: "#fff", fontWeight: 500 }}>CMS Admin</span>
-            <br />
-            2. Vào{" "}
-            <span style={{ color: "#fff", fontWeight: 500 }}>
-              Quản lý thiết bị
-            </span>{" "}
-            →{" "}
-            <span style={{ color: "#fff", fontWeight: 500 }}>
-              Thiết bị chờ duyệt
-            </span>
-            <br />
-            3. Tìm thiết bị vừa kết nối → bấm{" "}
-            <span style={{ color: "#4ade80", fontWeight: 600 }}>
-              Phê duyệt ✓
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!content) {
-    return (
-      <LoadingScreen
-        title="Đang tải nội dung"
-        subtitle={
-          contentError
-            ? `${contentError} — đang thử lại...`
-            : "Đang đồng bộ dữ liệu với hệ thống..."
-        }
-        accentColor="#4f8cff"
-        logoUrl={LOGO_URL}
-      />
-    );
-  }
-
-  if (content.type === EContentType.EMERGENCY && content.emergency) {
-    return <EmergencyScreen emergency={content.emergency} />;
-  }
-
-  if (
-    content.type === EContentType.PLAYLIST &&
-    content.playlist &&
-    content.layout
-  ) {
-    return (
-      <ZoneRenderer
-        layout={content.layout}
-        items={content.playlist.items}
-        playlistId={content.playlist.id}
-      />
-    );
-  }
-
-  return <EmptyContentScreen logoUrl={LOGO_URL} accentColor="#4f8cff" />;
+      )}
+      {isInstalling && <UpdatingScreen {...update} />}
+      {showWelcome && <WelcomeScreen onFinished={hideWelcome} />}
+    </WindowFrame>
+  );
 }
 
 export default App;

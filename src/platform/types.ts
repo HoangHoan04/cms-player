@@ -40,6 +40,22 @@ export interface UpdatePayload {
   mandatory?: boolean;
 }
 
+/** Tuỳ chọn của bản Windows và Linux, lưu trong desktop-config.json */
+export interface DesktopSettings {
+  kiosk: boolean;
+  autoStart: boolean;
+  hideCursor: boolean;
+  /** Giờ khởi động lại hằng ngày dạng HH:mm, null là không khởi động lại */
+  dailyRestartAt: string | null;
+  allowExitShortcut: boolean;
+  allowSystemPower: boolean;
+}
+
+export interface AppUpdateProgress {
+  version?: string;
+  percent: number;
+}
+
 export class UnsupportedOnPlatformError extends Error {
   constructor(action: string, kind: PlatformKind) {
     super(`Thao tác "${action}" không được hỗ trợ trên nền tảng ${kind}`);
@@ -70,4 +86,11 @@ export interface NativePlatform {
     apiBaseUrl: string;
     deviceName?: string;
   }): Promise<void>;
+  getDesktopSettings?(): Promise<DesktopSettings>;
+  saveDesktopSettings?(settings: DesktopSettings): Promise<void>;
+  toggleFullscreen?(): Promise<void>;
+  /** Báo tiến độ tải bản cập nhật, null khi dừng giữa chừng. Trả về hàm huỷ theo dõi. */
+  onUpdateProgress?(
+    listener: (progress: AppUpdateProgress | null) => void,
+  ): () => void;
 }

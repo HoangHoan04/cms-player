@@ -1,112 +1,84 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Layout, ResolvedPlaylistItem } from "../../types/domain";
+import { EOrientation } from "../../types/enums";
 import { ZonePlayer } from "./ZonePlayer";
 
-import { EOrientation } from "../../types/enums";
-
-interface ZoneRendererProps {
-  layout: Layout;
-  items: ResolvedPlaylistItem[];
-  playlistId?: string;
-  children?: React.ReactNode;
-}
-
+/** Chia khung hình theo bố cục, thu phóng cho vừa vùng chứa mà vẫn giữ tỉ lệ thiết kế */
 export function ZoneRenderer({
   layout,
   items,
   playlistId,
-  children,
-}: ZoneRendererProps) {
-  const [windowSize, setWindowSize] = useState({
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
+  onReady,
+}: {
+  layout: Layout;
+  items: ResolvedPlaylistItem[];
+  playlistId?: string;
+  /** Gọi khi có vùng đầu tiên bắt đầu phát */
+  onReady?: () => void;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const portrait = layout.orientation === EOrientation.PORTRAIT;
+  const width = layout.width || (portrait ? 1080 : 1920);
+  const height = layout.height || (portrait ? 1920 : 1080);
+  const [scale, setScale] = useState(0);
 
-  useEffect(() => {
-    function handleResize() {
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    }
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const fit = () =>
+      setScale(
+        Math.min(stage.clientWidth / width, stage.clientHeight / height),
+      );
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [width, height]);
 
-  const itemsByZone = new Map<string, ResolvedPlaylistItem[]>();
-  for (const item of items) {
-    const list = itemsByZone.get(item.zoneId) ?? [];
-    list.push(item);
-    itemsByZone.set(item.zoneId, list);
-  }
-  for (const list of itemsByZone.values()) {
-    list.sort((a, b) => a.sortOrder - b.sortOrder);
-  }
+  const itemsByZone = useMemo(() => {
+    const map = new Map<string, ResolvedPlaylistItem[]>();
+    [...items]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .forEach((item) =>
+        map.set(item.zoneId, [...(map.get(item.zoneId) ?? []), item]),
+      );
+    return map;
+  }, [items]);
 
   const zones = Array.isArray(layout.zonesJson) ? layout.zonesJson : [];
 
-  const layoutW =
-    layout.width ||
-    (layout.orientation === EOrientation.PORTRAIT ? 1080 : 1920);
-  const layoutH =
-    layout.height ||
-    (layout.orientation === EOrientation.PORTRAIT ? 1920 : 1080);
-
-  const scale = Math.min(
-    windowSize.width / layoutW,
-    windowSize.height / layoutH,
-  );
-
-  const containerStyle: CSSProperties = {
-    position: "absolute",
-    left: "50%",
-    top: "50%",
-    width: `${layoutW}px`,
-    height: `${layoutH}px`,
-    transform: `translate(-50%, -50%) scale(${scale})`,
-    transformOrigin: "center center",
-    overflow: "hidden",
-    backgroundColor: "#000",
-  };
-
   return (
-    <div
-      className="player-viewport"
-      style={{
-        position: "relative",
-        width: "100vw",
-        height: "100vh",
-        overflow: "hidden",
-        backgroundColor: "#000",
-      }}
-    >
-      <div className="zone-renderer" style={containerStyle}>
-        {zones.map((zone) => {
-          const zoneItems = itemsByZone.get(zone.id) ?? [];
-
-          if (zoneItems.length === 0) {
-            console.warn(
-              `[ZoneRenderer] Zone "${zone.id}" không có nội dung nào được gán`,
-            );
-          }
-
-          return (
-            <div
-              key={zone.id}
-              style={{
-                position: "absolute",
-                left: `${zone.x}%`,
-                top: `${zone.y}%`,
-                width: `${zone.width}%`,
-                height: `${zone.height}%`,
-                overflow: "hidden",
-              }}
-            >
-              <ZonePlayer items={zoneItems} playlistId={playlistId} />
-            </div>
-          );
-        })}
-        {children}
+    <div ref={stageRef} className="stage">
+      <div
+        style={{
+          position: "absolute",
+          left: "50%",
+          top: "50%",
+          width,
+          height,
+          overflow: "hidden",
+          transform: `translate(-50%, -50%) scale(${scale})`,
+        }}
+      >
+        {zones.map((zone) => (
+          <div
+            key={zone.id}
+            style={{
+              position: "absolute",
+              left: `${zone.x}%`,
+              top: `${zone.y}%`,
+              width: `${zone.width}%`,
+              height: `${zone.height}%`,
+              overflow: "hidden",
+            }}
+          >
+            <ZonePlayer
+              items={itemsByZone.get(zone.id) ?? []}
+              playlistId={playlistId}
+              onReady={onReady}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );

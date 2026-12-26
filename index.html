@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="theme-color" content="#0d0f12" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       http-equiv="Content-Security-Policy"
@@ -15,11 +17,36 @@
                frame-src 'self' data: blob: cms-media: https: http:;
                connect-src 'self' data: blob: ws: wss: https: http:;"
     />
-    <title>CMS Player</title>
+    <title>Ledio Player</title>
     <script src="./crypto-polyfill.js"></script>
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="margin: 0; background: #0d0f12">
+    <!-- Màn hình chờ, React thay thế ngay khi tải xong -->
+    <div id="root">
+      <div
+        style="
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          height: 100vh;
+          font: 2.4vmin system-ui, sans-serif;
+          color: #949da9;
+        "
+      >
+        <svg viewBox="0 0 48 48" style="width: 18.5vmin; margin-bottom: 5vmin" aria-hidden="true">
+          <path
+            fill="#eceef1"
+            d="M8 4H11.5A3.5 3.5 0 0 1 15 7.5V29.5A3.5 3.5 0 0 0 18.5 33H40.5A3.5 3.5 0 0 1 44 36.5V40A4 4 0 0 1 40 44H8A4 4 0 0 1 4 40V8A4 4 0 0 1 8 4Z"
+          />
+          <path
+            fill="#4463f0"
+            d="M20 7.1V24.9A3 3 0 0 0 24.5 27.5L40.2 18.6A3 3 0 0 0 40.2 13.4L24.5 4.5A3 3 0 0 0 20 7.1Z"
+          />
+        </svg>
+        Đang mở Ledio Player
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

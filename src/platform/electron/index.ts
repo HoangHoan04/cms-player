@@ -1,5 +1,7 @@
 import type {
+  AppUpdateProgress,
   CachedMedia,
+  DesktopSettings,
   MediaRef,
   NativeDeviceInfo,
   NativeMetrics,
@@ -29,6 +31,13 @@ export interface CmsNativeBridge {
     apiBaseUrl: string;
     deviceName?: string;
   }): Promise<void>;
+  // Vỏ bản cũ chưa có các hàm dưới đây
+  getDesktopSettings?(): Promise<DesktopSettings>;
+  saveDesktopSettings?(settings: DesktopSettings): Promise<void>;
+  toggleFullscreen?(): Promise<void>;
+  onUpdateProgress?(
+    listener: (progress: AppUpdateProgress | null) => void,
+  ): () => void;
 }
 
 declare global {
@@ -117,5 +126,9 @@ export function createElectronPlatform(
     restartApp: () => bridge.restartApp(),
     setApiBaseUrl: (url) => void bridge.setApiBaseUrl(url),
     saveRuntimeConfig: (payload) => bridge.saveRuntimeConfig?.(payload),
+    getDesktopSettings: bridge.getDesktopSettings,
+    saveDesktopSettings: bridge.saveDesktopSettings,
+    toggleFullscreen: bridge.toggleFullscreen,
+    onUpdateProgress: bridge.onUpdateProgress,
   };
 }
