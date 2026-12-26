@@ -46,24 +46,29 @@ Cần Node.js 22.13 trở lên trong nhánh 22 và [cms-api](https://github.com/
 git clone https://github.com/HoangHoan04/cms-player.git
 cd cms-player
 npm ci
-```
-
-Mở `public/runtime-config.json` và đổi `apiBaseUrl` thành `http://localhost:4300/api`, rồi:
-
-```bash
 npm run dev
 ```
 
-Trình phát mở ở http://localhost:3010 và hiện mã ghép nối. Nhập mã trên trang quản trị ở **Màn hình**, **Kết nối thiết bị**, sau đó bấm **Duyệt** ở **Chờ duyệt**.
+Trình phát mở ở http://localhost:3010, nối tới `http://localhost:4300/api` và hiện mã ghép nối. Nhập mã trên trang quản trị ở **Màn hình**, **Kết nối thiết bị**, sau đó bấm **Duyệt** ở **Chờ duyệt**.
 
 ## Cấu hình
+
+Đặt lúc build, trong tệp `.env` không đưa vào git:
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `VITE_API_BASE_URL` | Địa chỉ cms-api. Bỏ trống thì trình phát yêu cầu nhập ở lần mở đầu tiên |
+| `VITE_SETTINGS_PIN` | Mã PIN mở trang cài đặt. Bỏ trống thì người đầu tiên mở cài đặt sẽ đặt mã |
+
+> [!NOTE]
+> Bộ cài chứa cả hai giá trị này. Nếu phát bộ cài cho người ngoài, hãy bỏ trống mã PIN.
 
 [`public/runtime-config.json`](public/runtime-config.json) được đọc lúc khởi động, sửa xong không cần build lại nếu bạn phục vụ `dist` từ máy chủ web.
 
 | Khóa | Ý nghĩa |
 | --- | --- |
-| `apiBaseUrl` | Địa chỉ cms-api. **Luôn đổi sang máy chủ của bạn** |
-| `settingsPin` | Mã PIN mở trang cài đặt. **Luôn đổi**, giá trị trong repo là công khai |
+| `apiBaseUrl` | Địa chỉ cms-api, có giá trị thì thay cho `VITE_API_BASE_URL` |
+| `settingsPin` | Mã PIN, có giá trị thì thay cho `VITE_SETTINGS_PIN` |
 | `deviceName` | Tên hiện trên trình phát, có thể bỏ trống |
 | `heartbeatIntervalSec` | Bao lâu gửi nhịp hoạt động một lần |
 | `contentPollIntervalSec` | Bao lâu hỏi lịch mới một lần |

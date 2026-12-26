@@ -31,18 +31,18 @@ const CONFIG_FILE = "runtime-config.json";
  * Cấu hình mặc định (build-time defaults).
  * Các giá trị này có thể bị ghi đè bởi `runtime-config.json` hoặc localStorage.
  *
- * - `apiBaseUrl`: Dùng biến môi trường DEV, hoặc URL production trên Railway
- * - `settingsPin`: Mã PIN truy cập màn hình cài đặt (default: 999999)
+ * - `apiBaseUrl`: Lấy từ `VITE_API_BASE_URL` lúc build. Để trống thì trình phát hỏi ở lần mở đầu
+ * - `settingsPin`: Lấy từ `VITE_SETTINGS_PIN` lúc build. Để trống thì người lắp đặt tự đặt ở lần đầu
  * - `heartbeatIntervalSec`: Tần suất gửi heartbeat (60 giây)
  * - `contentPollIntervalSec`: Tần suất check nội dung mới (3 phút)
  * - `commandPollIntervalSec`: Tần suất poll lệnh từ server (45 giây)
  * - `updateCheckIntervalHours`: Tần suất kiểm tra bản cập nhật (6 giờ)
  */
 const defaults: RuntimeConfig = {
-  apiBaseUrl: isAndroidDebug()
-    ? (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4300/api")
-    : "https://cms-api-production-a297.up.railway.app/api",
-  settingsPin: "999999",
+  apiBaseUrl:
+    import.meta.env.VITE_API_BASE_URL ||
+    (isAndroidDebug() ? "http://localhost:4300/api" : ""),
+  settingsPin: (import.meta.env.VITE_SETTINGS_PIN || "").trim(),
   heartbeatIntervalSec: 60,
   contentPollIntervalSec: 180,
   commandPollIntervalSec: 45,
@@ -200,9 +200,6 @@ async function readConfigFile(): Promise<Partial<RuntimeConfig>> {
  * Load và merge toàn bộ cấu hình runtime theo thứ tự ưu tiên:
  *   **defaults** (build-time) < **runtime-config.json** (deployment) < **localStorage** (user override)
  *
- * Xử lý edge case: Nếu đang ở chế độ Android debug mà localStorage lưu URL production
- * (từ lần trước khi production override bị nhầm) → tự động xóa để dev không bị kẹt.
- *
  * Gọi hàm này một lần khi app khởi động.
  *
  * @returns Config runtime đã merge và sanitize, sẵn sàng sử dụng
@@ -210,16 +207,6 @@ async function readConfigFile(): Promise<Partial<RuntimeConfig>> {
 export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
   const fromFile = await readConfigFile();
   const override = readOverride();
-
-  if (isAndroidDebug()) {
-    if (
-      override.apiBaseUrl &&
-      override.apiBaseUrl.includes("cms-api-production-a297.up.railway.app")
-    ) {
-      delete override.apiBaseUrl;
-      clearRuntimeConfigOverride();
-    }
-  }
 
   current = {
     ...defaults,
@@ -260,12 +247,4 @@ export function saveRuntimeConfigOverride(partial: Partial<RuntimeConfig>) {
   const merged = { ...readOverride(), ...sanitize(partial) };
   localStorage.setItem(OVERRIDE_KEY, JSON.stringify(merged));
   current = { ...current, ...merged };
-}
-
-/**
- * Xóa toàn bộ config override khỏi localStorage.
- * App sẽ dùng lại giá trị từ `runtime-config.json` hoặc defaults sau lần reload tiếp theo.
- */
-export function clearRuntimeConfigOverride() {
-  localStorage.removeItem(OVERRIDE_KEY);
 }

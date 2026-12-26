@@ -1,7 +1,7 @@
 {
-  "apiBaseUrl": "https://cms-api-production-a297.up.railway.app/api",
+  "apiBaseUrl": "",
   "deviceLabel": "",
-  "settingsPin": "999999",
+  "settingsPin": "",
   "heartbeatIntervalSec": 60,
   "contentPollIntervalSec": 180,
   "commandPollIntervalSec": 45,
