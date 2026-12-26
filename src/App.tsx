@@ -1,4 +1,4 @@
-import { RefreshCw, WifiOff } from "lucide-react";
+import { Download, RefreshCw, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { EmergencyScreen } from "./components/screens/EmergencyScreen";
 import { PairingScreen } from "./components/screens/PairingScreen";
@@ -189,6 +189,19 @@ function App() {
   // Chỉ che khi chưa phát được gì, đổi danh sách giữa chừng thì từng vùng tự báo đang tải
   const isFirstLoad = isPlaying && !readyPlaylistId;
 
+  // Bản máy tính giấu con trỏ khi phát, chỗ nào cần bấm thì phải hiện lại
+  const needsCursor = settings.isOpen || !!pairingInfo || !!startupError;
+  useEffect(() => {
+    if (needsCursor) document.documentElement.dataset.cursor = "visible";
+    else delete document.documentElement.dataset.cursor;
+  }, [needsCursor]);
+
+  // Tải bản mới mất vài phút nên vẫn phát tiếp, chỉ che màn hình lúc bắt đầu cài
+  const isWatching = isPlaying && !isFirstLoad;
+  const isEmergency = content?.type === EContentType.EMERGENCY;
+  const isInstalling =
+    !!update && (update.percent >= 100 || (!isWatching && !isEmergency));
+
   let screen: ReactNode;
   if (pairingInfo) {
     screen = (
@@ -242,7 +255,7 @@ function App() {
     <WindowFrame
       connected={connected}
       status={
-        isPlaying && !isFirstLoad
+        isWatching
           ? "Đang phát"
           : connected
             ? "Đã kết nối"
@@ -259,14 +272,22 @@ function App() {
         }}
       >
         {screen}
-        {isPlaying && !isFirstLoad && offline && (
+        {isWatching && offline && (
           <Toast
             icon={WifiOff}
             title="Mất kết nối mạng"
             text="Vẫn phát nội dung đã tải về"
           />
         )}
-        {isPlaying && !isFirstLoad && !offline && sync.total > 0 && (
+        {isWatching && !offline && update && (
+          <Toast
+            icon={Download}
+            title="Đang tải bản cập nhật"
+            text={`${update.version ? `Phiên bản ${update.version}, ` : ""}${Math.round(update.percent)}%`}
+            percent={update.percent}
+          />
+        )}
+        {isWatching && !offline && !update && sync.total > 0 && (
           <Toast
             icon={RefreshCw}
             title="Đang đồng bộ nội dung mới"
@@ -282,7 +303,7 @@ function App() {
           onRefresh={onRefreshContent || undefined}
         />
       )}
-      {update && <UpdatingScreen {...update} />}
+      {isInstalling && <UpdatingScreen {...update} />}
       {showWelcome && <WelcomeScreen onFinished={hideWelcome} />}
     </WindowFrame>
   );
