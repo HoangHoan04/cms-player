@@ -1,148 +1,128 @@
-import { useEffect, useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { ensureMediaSynced } from "../../core/sync/mediaSync";
 import type { ResolvedEmergency } from "../../types/domain";
 import { EFileType } from "../../types/enums";
+
+/** Dài hơn mức này thì dùng cỡ chữ nhỏ hơn để không tràn màn hình */
+const LONG_MESSAGE = 110;
+const TICKER_PX_PER_SEC = 160;
 
 export function EmergencyScreen({
   emergency,
 }: {
   emergency: ResolvedEmergency;
 }) {
-  const [mediaUrl, setMediaUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!emergency.media);
+  const { media, message } = emergency;
+  const mediaUrl = useMediaUrl(media);
+  const isVideo =
+    media?.fileType === EFileType.VIDEO || media?.fileType === EFileType.STREAM;
+
+  if (!mediaUrl) {
+    return (
+      <main role="alert" className="emergency">
+        <div className="emergency-text">
+          <p>
+            <TriangleAlert className="icon" />
+            Thông báo khẩn cấp
+          </p>
+          <h1 className={(message?.length ?? 0) > LONG_MESSAGE ? "long" : ""}>
+            {message || "Vui lòng làm theo hướng dẫn của nhân viên."}
+          </h1>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main role="alert" className="emergency">
+      {isVideo ? (
+        <video
+          src={mediaUrl}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="emergency-media"
+        />
+      ) : (
+        <img
+          src={mediaUrl}
+          alt="Hình thông báo khẩn cấp"
+          className="emergency-media"
+        />
+      )}
+      {message && (
+        <div className="emergency-bar">
+          <TriangleAlert className="icon" />
+          <Ticker key={message} text={message} />
+        </div>
+      )}
+    </main>
+  );
+}
+
+/** Đường dẫn media đã tải về máy, null khi chưa có hoặc tải lỗi */
+function useMediaUrl(media: ResolvedEmergency["media"]) {
+  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(
+    null,
+  );
 
   useEffect(() => {
-    if (!emergency.media) {
-      setMediaUrl(null);
-      setLoading(false);
-      return;
-    }
-
+    if (!media) return;
     let cancelled = false;
-    setLoading(true);
-
-    ensureMediaSynced(emergency.media)
+    ensureMediaSynced(media)
       .then((url) => {
-        if (!cancelled) {
-          setMediaUrl(url);
-          setLoading(false);
-        }
+        if (!cancelled) setLoaded({ id: media.id, url });
       })
-      .catch((err) => {
-        console.error("[EmergencyScreen] Lỗi load media khẩn cấp:", err);
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
+      .catch((err) =>
+        console.error("[EmergencyScreen] Lỗi tải media khẩn cấp:", err),
+      );
     return () => {
       cancelled = true;
     };
-  }, [emergency.media?.id]);
+    // Chỉ tải lại khi đổi media, máy chủ gửi object mới ở mỗi lần đồng bộ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [media?.id]);
 
-  const showMedia = mediaUrl && !loading;
-  const isVideo =
-    emergency.media?.fileType === EFileType.VIDEO ||
-    emergency.media?.fileType === EFileType.STREAM;
+  return media && loaded?.id === media.id ? loaded.url : null;
+}
+
+/** Vừa một dòng thì đứng yên cho dễ đọc, dài hơn mới chạy ngang */
+function Ticker({ text }: { text: string }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [motion, setMotion] = useState<CSSProperties>();
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const track = trackRef.current;
+      const line = track?.firstElementChild as HTMLElement | null;
+      if (!track || !line) return;
+      const box = track.clientWidth;
+      const width = line.offsetWidth;
+      setMotion(
+        width > box
+          ? ({
+              "--from": `${box}px`,
+              animation: `ticker ${(width + box) / TICKER_PX_PER_SEC}s linear infinite`,
+            } as CSSProperties)
+          : undefined,
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "#000",
-        color: "#fff",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        zIndex: 9998,
-        fontFamily: "system-ui, -apple-system, sans-serif",
-      }}
-    >
-      {showMedia ? (
-        isVideo ? (
-          <video
-            src={mediaUrl!}
-            autoPlay
-            muted
-            loop
-            playsInline
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-            }}
-          />
-        ) : (
-          <img
-            src={mediaUrl!}
-            alt="Emergency Broadcast"
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-            }}
-          />
-        )
-      ) : (
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            backgroundColor: "#b00020",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-            textAlign: "center",
-          }}
-        >
-          {!emergency.media && (
-            <div style={{ fontSize: "5rem", marginBottom: 20 }}>⚠️</div>
-          )}
-          <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: "1px" }}>
-            {emergency.message
-              ? "THÔNG BÁO KHẨN CẤP"
-              : "ĐANG TẢI THÔNG BÁO KHẨN CẤP..."}
-          </div>
-        </div>
-      )}
-
-      {emergency.message ? (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            backgroundColor: "rgba(176, 0, 32, 0.95)",
-            borderTop: "3px solid #ffeb3b",
-            color: "#fff",
-            padding: "20px 0",
-            fontSize: 28,
-            fontWeight: "bold",
-            overflow: "hidden",
-            whiteSpace: "nowrap",
-            boxShadow: "0 -10px 30px rgba(0,0,0,0.5)",
-          }}
-        >
-          <style>{`
-            @keyframes emergency-marquee {
-              0% { transform: translate3d(100%, 0, 0); }
-              100% { transform: translate3d(-100%, 0, 0); }
-            }
-            .emergency-marquee-text {
-              display: inline-block;
-              padding-left: 100%;
-              animation: emergency-marquee 20s linear infinite;
-            }
-          `}</style>
-          <div className="emergency-marquee-text">{emergency.message}</div>
-        </div>
-      ) : null}
+    <div ref={trackRef} className="emergency-track">
+      <span style={motion}>{text}</span>
     </div>
   );
 }

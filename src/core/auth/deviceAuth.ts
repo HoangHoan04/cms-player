@@ -2,7 +2,6 @@ import axios from "axios";
 import { apiClient } from "../../api/client";
 import { API_ENDPOINTS } from "../../services";
 import type { DeviceCredentials } from "../../types/domain";
-import { getApiBaseUrl } from "../config/runtimeConfig";
 import { getOsType } from "../platform/osType";
 import { formatApiError } from "../util/formatApiError";
 import { randomUUID } from "../util/randomId";
@@ -153,7 +152,7 @@ export function clearStoredCredentials() {
 function formatPairingError(err: unknown): string {
   if (axios.isAxiosError(err)) {
     if (err.code === "ERR_NETWORK" || !err.response) {
-      return `Không kết nối được server tại ${getApiBaseUrl()}. Kiểm tra địa chỉ API, mạng và HTTPS.`;
+      return `Máy chủ không phản hồi. Kiểm tra mạng của thiết bị, hoặc sửa địa chỉ nếu máy chủ đã đổi.`;
     }
     return formatApiError(err, "pairing");
   }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { LoaderCircle, SkipForward } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { requiresMutedAutoplay } from "../../core/playback/volume";
 import { reportProofOfPlay } from "../../core/proof/proofOfPlay";
 import {
@@ -14,6 +15,8 @@ import { DualVideo, recycleMediaEl } from "./DualVideo";
 interface ZonePlayerProps {
   items: ResolvedPlaylistItem[];
   playlistId?: string;
+  /** Gọi khi vùng này phát được nội dung, hoặc gặp tệp lỗi và đã báo ra màn hình */
+  onReady?: () => void;
 }
 
 function itemsSignature(items: ResolvedPlaylistItem[]): string {
@@ -44,7 +47,7 @@ function watchdogMs(item: ResolvedPlaylistItem): number {
   return (expectedDurationSec(item) + 10) * 1000;
 }
 
-export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
+export function ZonePlayer({ items, playlistId, onReady }: ZonePlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [urlMap, setUrlMap] = useState<Record<string, string>>({});
   const [activeReady, setActiveReady] = useState(false);
@@ -262,6 +265,11 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     return () => clearTimers();
   }, [currentItem?.id, mediaUrl, activeReady]);
 
+  const settled = activeReady || Boolean(errorDetails);
+  useEffect(() => {
+    if (settled) onReady?.();
+  }, [settled, onReady]);
+
   useEffect(() => {
     return () => {
       recycleMediaEl(audioRef.current);
@@ -322,7 +330,8 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
   }
 
   if (!currentItem) {
-    return <div style={stageStyle}>Không có nội dung</div>;
+    // Vùng chưa gán nội dung thì để đen, khách đi ngang không cần thấy lời nhắc kỹ thuật
+    return <div className="zone" />;
   }
 
   const type = currentItem.media.fileType;
@@ -332,7 +341,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
     Boolean(errorDetails);
 
   return (
-    <div style={stageStyle}>
+    <div className="zone">
       {isVideoType(type) && mediaUrl && (
         <DualVideo
           currentUrl={mediaUrl}
@@ -355,7 +364,7 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
           onTimeUpdate={(t) => {
             if (t > maxPlayedTime.current) maxPlayedTime.current = t;
           }}
-          style={mediaFitStyle}
+          className="zone-media"
         />
       )}
 
@@ -394,12 +403,8 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
             setActiveReady(true);
             setBootLoading(false);
           }}
-          style={{
-            width: "100%",
-            height: "100%",
-            border: "none",
-            opacity: activeReady ? 1 : 0,
-          }}
+          className="zone-media"
+          style={{ opacity: activeReady ? 1 : 0 }}
         />
       )}
 
@@ -420,57 +425,26 @@ export function ZonePlayer({ items, playlistId }: ZonePlayerProps) {
               setErrorDetails("IMAGE_LOAD_ERROR");
               scheduleSkip(1200);
             }}
-            style={{
-              ...mediaFitStyle,
-              opacity: activeReady ? 1 : 0,
-            }}
+            className="zone-media"
+            style={{ opacity: activeReady ? 1 : 0 }}
           />
         )}
 
       {showCover && (
-        <div style={coverStyle}>
-          <span style={coverTextStyle}>
-            {errorDetails || "Đang tải nội dung…"}
-          </span>
+        <div className="zone-cover">
+          {errorDetails ? (
+            <>
+              <SkipForward className="icon" />
+              Tệp này không phát được, đang chuyển sang tệp tiếp theo
+            </>
+          ) : (
+            <>
+              <LoaderCircle className="icon spin" />
+              Đang tải nội dung
+            </>
+          )}
         </div>
       )}
     </div>
   );
 }
-
-const stageStyle: CSSProperties = {
-  width: "100%",
-  height: "100%",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  overflow: "hidden",
-  background: "#000",
-  position: "relative",
-  color: "#fff",
-};
-
-const mediaFitStyle: CSSProperties = {
-  maxWidth: "100%",
-  maxHeight: "100%",
-  width: "100%",
-  height: "100%",
-  objectFit: "contain",
-  background: "#000",
-};
-
-const coverStyle: CSSProperties = {
-  position: "absolute",
-  inset: 0,
-  background: "#000",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  zIndex: 2,
-};
-
-const coverTextStyle: CSSProperties = {
-  fontSize: 13,
-  color: "rgba(255,255,255,0.55)",
-  fontFamily: "system-ui, sans-serif",
-};
