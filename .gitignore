@@ -27,3 +27,7 @@ pnpm-debug.log*
 .buildResult/
 .tproject
 *.tsbuildinfo
+
+# Chỉ .env.example được đưa vào repo
+.env.*
+!.env.example
