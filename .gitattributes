@@ -1,0 +1,2 @@
+# Hook chạy bằng sh, để CRLF trên Windows là lỗi
+.husky/* text eol=lf
