@@ -7,6 +7,7 @@ import {
   ContentErrorScreen,
   EmptyContentScreen,
   LoadingContentScreen,
+  NoServerScreen,
   PendingApprovalScreen,
   StartupErrorScreen,
   UpdatingScreen,
@@ -61,6 +62,8 @@ function App() {
   useEffect(() => getPlatform().onUpdateProgress?.(setUpdate), []);
 
   useEffect(() => {
+    // Lưu địa chỉ xong ứng dụng tự khởi động lại, không cần theo dõi thay đổi
+    if (!getApiBaseUrl()) return;
     const cleanupFns: Array<() => void> = [];
     let disposed = false;
     const abortController = new AbortController();
@@ -190,7 +193,8 @@ function App() {
   const isFirstLoad = isPlaying && !readyPlaylistId;
 
   // Bản máy tính giấu con trỏ khi phát, chỗ nào cần bấm thì phải hiện lại
-  const needsCursor = settings.isOpen || !!pairingInfo || !!startupError;
+  const needsCursor =
+    settings.isOpen || !!pairingInfo || !!startupError || !getApiBaseUrl();
   useEffect(() => {
     if (needsCursor) document.documentElement.dataset.cursor = "visible";
     else delete document.documentElement.dataset.cursor;
@@ -203,7 +207,9 @@ function App() {
     !!update && (update.percent >= 100 || (!isWatching && !isEmergency));
 
   let screen: ReactNode;
-  if (pairingInfo) {
+  if (!getApiBaseUrl()) {
+    screen = <NoServerScreen onOpenSettings={settings.open} />;
+  } else if (pairingInfo) {
     screen = (
       <PairingScreen
         code={pairingInfo.code}

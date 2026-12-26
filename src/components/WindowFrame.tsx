@@ -39,7 +39,7 @@ export function WindowFrame({
 
   return (
     <div className="frame">
-      {width && (
+      {width > 0 && (
         <header className="titlebar" style={{ width }}>
           <LogoMark />
           <strong>Ledio Player</strong>

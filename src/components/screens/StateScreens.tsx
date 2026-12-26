@@ -84,6 +84,33 @@ export function StartupErrorScreen({
   );
 }
 
+/** Bản cài không kèm địa chỉ máy chủ, người lắp đặt phải nhập trước khi ghép nối */
+export function NoServerScreen({
+  onOpenSettings,
+}: {
+  onOpenSettings: () => void;
+}) {
+  return (
+    <StatusScreen note={SETTINGS_HINT}>
+      <StatusText
+        icon={Settings}
+        title="Chưa có địa chỉ máy chủ"
+        text="Mở cài đặt và nhập địa chỉ máy chủ Ledio của bạn. Sau đó màn hình sẽ hiện mã ghép nối."
+      >
+        <button
+          type="button"
+          autoFocus
+          className="btn btn-primary"
+          onClick={onOpenSettings}
+        >
+          <Settings className="icon" />
+          Mở cài đặt
+        </button>
+      </StatusText>
+    </StatusScreen>
+  );
+}
+
 export function PendingApprovalScreen() {
   return (
     <StatusScreen link="ok">

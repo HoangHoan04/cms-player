@@ -1,7 +1,7 @@
 {
-  "apiBaseUrl": "https://api.example.com/api",
+  "apiBaseUrl": "",
   "deviceLabel": "",
-  "settingsPin": "000000",
+  "settingsPin": "",
   "heartbeatIntervalSec": 60,
   "contentPollIntervalSec": 180,
   "commandPollIntervalSec": 45,
