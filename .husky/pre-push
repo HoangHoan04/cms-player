@@ -1,0 +1,7 @@
+# main chỉ nhận code qua pull request
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Không push thẳng lên main. Tạo nhánh (vd: feat/google-login) rồi mở pull request." >&2
+    exit 1
+  fi
+done
