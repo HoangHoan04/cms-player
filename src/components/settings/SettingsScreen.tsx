@@ -6,7 +6,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { getRuntimeConfig } from "../../core/config/runtimeConfig";
 import { getPlatform } from "../../platform";
 import type { ResolvedContent } from "../../types/domain";
@@ -39,14 +39,6 @@ export function SettingsScreen({
   const [unlocked, setUnlocked] = useState(false);
   const [tab, setTab] = useState<TabKey>("connection");
   const unlock = useCallback(() => setUnlocked(true), []);
-
-  // Bản máy tính giấu con trỏ khi phát, mở cài đặt thì phải hiện lại
-  useEffect(() => {
-    document.documentElement.dataset.cursor = "visible";
-    return () => {
-      delete document.documentElement.dataset.cursor;
-    };
-  }, []);
 
   if (!unlocked) return <PinScreen onUnlock={unlock} onClose={onClose} />;
 
