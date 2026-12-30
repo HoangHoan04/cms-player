@@ -10,7 +10,6 @@
 <p align="center">Trình phát của Ledio: nhận lịch từ máy chủ, lưu tệp trên máy và phát toàn màn hình.</p>
 
 <p align="center">
-  <a href="https://github.com/HoangHoan04/cms-player/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/HoangHoan04/cms-player/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Giấy phép AGPL-3.0" src="https://img.shields.io/badge/gi%E1%BA%A5y_ph%C3%A9p-AGPL--3.0-2447D6"></a>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-087EA4?logo=react&logoColor=white">
   <img alt="Chrome 70+" src="https://img.shields.io/badge/Chrome-70+-4285F4?logo=googlechrome&logoColor=white">
@@ -104,7 +103,7 @@ src/
 
 1. Tạo nhánh từ `main`, sửa và mở pull request.
 2. Viết commit và tiêu đề pull request theo [Conventional Commits](https://www.conventionalcommits.org/): loại bằng tiếng Anh, mô tả bằng tiếng Việt, tối đa 72 ký tự. Ví dụ: `fix(player): giữ âm lượng sau khi khởi động lại`.
-3. Chạy các lệnh kiểm tra ở trên trước khi đẩy lên. CI chạy lại đúng các lệnh đó.
+3. Chạy các lệnh kiểm tra ở trên trước khi đẩy lên. Repo không chạy CI trên GitHub, nên đây là lần kiểm tra duy nhất trước khi gộp.
 
 ## Giấy phép
 
